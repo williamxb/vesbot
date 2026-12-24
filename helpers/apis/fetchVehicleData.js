@@ -55,7 +55,7 @@ async function fetchWithCache(apiName, fetchPromiseFn, registration) {
 /**
  * Send requests to enabled APIs and return results
  * @param {string} registration Vehicle registration
- * @returns {Promise<Object>} Successful API responses and failure statuses
+ * @returns {Promise<Object>} Successful API responses and names of failed APIs. No responses means no such vehicle
  */
 async function fetchVehicleData(registration) {
 	const tasks = [];
@@ -74,14 +74,12 @@ async function fetchVehicleData(registration) {
 		result.status === 'fulfilled' ? successful[apiName] = result.value : failed[apiName] = result.reason.toString();
 	});
 
-	let failedString = '\n';
+	const errorArray = Object.keys(failed);
 
-	if (Object.keys(failed).length !== 0) {
+	if (errorArray.length !== 0) {
 		let errors = `**${registration}** \n`;
-		let errorArray = [];
 		for (const [key, value] of Object.entries(failed)) {
 			errors += `**${key}**: ${value}\n`
-			errorArray.push(key)
 		}
 
 		// Log the explicit failures cleanly for Grafana
@@ -92,15 +90,15 @@ async function fetchVehicleData(registration) {
 		});
 
 		notify('warning', errors)
-		failedString += `${errorArray.join(", ")} failed`
 	}
 
-	// all APIs have failed - trigger error message
-	if (Object.keys(successful).length === 0) {
+	// all APIs have failed - trigger error message, unless DVLA or DVSA said that there is no such vehicle
+	const notFound = [failed.ves, failed.mot].includes('Error: 404');
+	if (Object.keys(successful).length === 0 && !notFound) {
 		throw new Error(`All APIs failed for vehicle ${registration}`);
 	}
 
-	return { data: successful, failed: failedString };
+	return { data: successful, failed: errorArray };
 }
 
 export { fetchVehicleData };

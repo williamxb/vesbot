@@ -1,133 +1,84 @@
 import { jest } from '@jest/globals';
-import { createMileageStats } from '#helpers/formatting/createMileageStats.js';
+import { createChartConfig, createMileageStats } from '#helpers/formatting/createMileageStats.js';
+
+const reading = (completedDate, odometerValue, odometerUnit = 'MI', testResult = 'PASSED') => ({
+	completedDate: `${completedDate}T10:00:00Z`,
+	odometerValue,
+	odometerUnit,
+	testResult,
+});
 
 describe('createMileageStats', () => {
-    beforeAll(() => {
-        global.fetch = jest.fn(() => Promise.reject(new Error('Network disabled in test')));
-    });
+	beforeEach(() => {
+		global.fetch = jest.fn(() => Promise.reject(new Error('Network disabled in test')));
+	});
 
-    test('returns empty if no tests', async () => {
-        expect(await createMileageStats([])).toStrictEqual({ mileageSummary: '', currentMileage: 'Unknown', mileageGraphUrl: null });
-        expect(await createMileageStats(null)).toStrictEqual({ mileageSummary: '', currentMileage: 'Unknown', mileageGraphUrl: null });
-    });
+	test('returns nothing without readings', async () => {
+		const empty = {
+			lastMileage: null,
+			lastMileageDate: null,
+			averageMileage: null,
+			mileageWarning: null,
+			mileageGraphUrl: null,
+		};
+		expect(await createMileageStats([])).toStrictEqual(empty);
+		expect(await createMileageStats(null)).toStrictEqual(empty);
+		expect(await createMileageStats([reading('2022-01-01', null)])).toStrictEqual(empty);
+	});
 
-    test('returns empty if no valid odometer readings', async () => {
-        const tests = [{ completedDate: '2022-01-01', odometerValue: null }];
-        expect(await createMileageStats(tests)).toStrictEqual({ mileageSummary: '', currentMileage: 'Unknown', mileageGraphUrl: null });
-    });
+	test('calculates the last reading and average from tests in any order', async () => {
+		const result = await createMileageStats([
+			reading('2025-01-01', '127000'),
+			reading('2022-01-01', '100000'),
+			reading('2024-01-01', '112000'),
+		]);
+		expect(result.lastMileage).toBe('127,000 mi');
+		expect(result.averageMileage).toBe('about 9,000 mi a year');
+		expect(result.mileageWarning).toBeNull();
+		expect(result.mileageGraphUrl).toContain('quickchart.io');
+	});
 
-    test('calculates current, average, most and least correctly for standard miles', async () => {
-        const tests = [
-            { completedDate: '2022-01-01T10:00:00Z', odometerValue: '100000', odometerUnit: 'MI' },
-            { completedDate: '2023-01-01T10:00:00Z', odometerValue: '110000', odometerUnit: 'MI' }, // gap: 10k
-            { completedDate: '2024-01-01T10:00:00Z', odometerValue: '112000', odometerUnit: 'MI' }, // gap: 2k
-            { completedDate: '2025-01-01T10:00:00Z', odometerValue: '127000', odometerUnit: 'MI' }  // gap: 15k
-        ];
+	test('warns about a drop and leaves out the average', async () => {
+		const result = await createMileageStats([
+			reading('2022-01-01', '100000'),
+			reading('2023-01-01', '60000'),
+			reading('2024-01-01', '70000'),
+		]);
+		expect(result.mileageWarning).toContain('Mileage dropped by 40,000');
+		expect(result.mileageWarning).toContain('100,000 mi in 2022, then 60,000 mi in 2023');
+		expect(result.averageMileage).toBeNull();
+	});
 
-        const result = await createMileageStats(tests);
-        expect(result.currentMileage).toBe('127,000 mi');
-        expect(result.mileageSummary).toContain(`- Last known: 127,000 mi`);
-        expect(result.mileageSummary).toContain(`- Average: ~9,000 mi/yr`);
-        expect(result.mileageSummary).toContain(`- Most in a year: ~15,000 mi (2025)`);
-        expect(result.mileageSummary).toContain(`- Least in a year: ~2,000 mi (2024)`);
-        expect(result.mileageGraphUrl).toContain('quickchart.io');
-    });
+	test('ignores small typing errors', async () => {
+		const result = await createMileageStats([reading('2022-01-01', '100000'), reading('2023-01-01', '99500')]);
+		expect(result.mileageWarning).toBeNull();
+	});
 
-    test('detects blatant tampering anomaly', async () => {
-        const tests = [
-            { completedDate: '2022-01-01T10:00:00Z', odometerValue: '100000', odometerUnit: 'MI' },
-            { completedDate: '2023-01-01T10:00:00Z', odometerValue: '60000', odometerUnit: 'MI' }, // Clocked
-            { completedDate: '2024-01-01T10:00:00Z', odometerValue: '70000', odometerUnit: 'MI' },
-        ];
+	test('compares kilometres with miles', async () => {
+		const higher = await createMileageStats([reading('2022-01-01', '160000', 'KM'), reading('2023-01-01', '100000')]);
+		expect(higher.mileageWarning).toBeNull();
 
-        const result = await createMileageStats(tests);
-        expect(result.mileageSummary).toContain(`- Last known: 70,000 mi`);
-        expect(result.mileageSummary).toContain(`- ⚠️ Warning: Mileage appears to have been tampered. Mileage decreased from 100,000 mi (2022) to 60,000 mi (2023)`);
-    });
+		const lower = await createMileageStats([reading('2022-01-01', '100000'), reading('2023-01-01', '100000', 'KM')]);
+		expect(lower.mileageWarning).toContain('100,000 mi in 2022, then 100,000 km in 2023');
+	});
 
-    test('ignores small typos within buffer', async () => {
-        const tests = [
-            { completedDate: '2022-01-01T10:00:00Z', odometerValue: '100000', odometerUnit: 'MI' },
-            { completedDate: '2023-01-01T10:00:00Z', odometerValue: '99500', odometerUnit: 'MI' }, // 500 mile typo, ignored
-        ];
+	test('uses the short chart URL when QuickChart returns one', async () => {
+		global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ success: true, url: 'https://short' }) }));
+		expect((await createMileageStats([reading('2022-01-01', '1')])).mileageGraphUrl).toBe('https://short');
+	});
 
-        const result = await createMileageStats(tests);
-        expect(result.mileageSummary).not.toContain(`⚠️ Warning`);
-    });
+	test('leaves out a chart whose fallback URL is too long for Discord', async () => {
+		const tests = Array.from({ length: 40 }, (_, i) => reading(`${1985 + i}-06-01`, String(i * 5000)));
+		expect((await createMileageStats(tests)).mileageGraphUrl).toBeNull();
+	});
 
-    test('handles KM to MI conversion without falsely flagging anomalies', async () => {
-        const tests = [
-            { completedDate: '2022-01-01T10:00:00Z', odometerValue: '160000', odometerUnit: 'KM' }, // ~99,419 mi
-            { completedDate: '2023-01-01T10:00:00Z', odometerValue: '100000', odometerUnit: 'MI' }, // Number is smaller, but actual distance is larger!
-        ];
-
-        const result = await createMileageStats(tests);
-        expect(result.mileageSummary).not.toContain(`⚠️ Warning`);
-        expect(result.mileageSummary).toContain(`- Last known: 100,000 mi`);
-    });
-
-    test('handles real anomaly even with mixed units', async () => {
-        const tests = [
-            { completedDate: '2022-01-01T10:00:00Z', odometerValue: '100000', odometerUnit: 'MI' },
-            { completedDate: '2023-01-01T10:00:00Z', odometerValue: '100000', odometerUnit: 'KM' }, // ~62,137 miles
-        ];
-
-        const result = await createMileageStats(tests);
-        expect(result.mileageSummary).toContain(`- ⚠️ Warning: Mileage appears to have been tampered. Mileage decreased from 100,000 mi (2022) to 100,000 km (2023)`);
-    });
-
-    describe('mileage extrapolation for first 3 years of life', () => {
-        test('extrapolates to year of manufacture at 0 mileage when prior to first MOT with dual-dataset structure', async () => {
-            const tests = [
-                { completedDate: '2021-01-01T10:00:00Z', odometerValue: '25000', odometerUnit: 'MI' },
-                { completedDate: '2022-01-01T10:00:00Z', odometerValue: '35000', odometerUnit: 'MI' }
-            ];
-            const result = await createMileageStats(tests, 2018);
-            expect(result.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify(['2018', '2019', '2020', '2021', '2022'])));
-            expect(result.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([0, 8333, 16667, 25000, null])));
-            expect(result.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([null, null, null, 25000, 35000])));
-        });
-
-        test('handles full date string or string year representation with correct dual-dataset parsing', async () => {
-            const tests = [
-                { completedDate: '2021-01-01T10:00:00Z', odometerValue: '25000', odometerUnit: 'MI' }
-            ];
-
-            const resultDateStr = await createMileageStats(tests, '2018-05-12');
-            expect(resultDateStr.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify(['2018', '2019', '2020', '2021'])));
-            expect(resultDateStr.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([0, 8333, 16667, 25000])));
-            expect(resultDateStr.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([null, null, null, 25000])));
-
-            const resultYearStr = await createMileageStats(tests, '2018');
-            expect(resultYearStr.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify(['2018', '2019', '2020', '2021'])));
-            expect(resultYearStr.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([0, 8333, 16667, 25000])));
-            expect(resultYearStr.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([null, null, null, 25000])));
-        });
-
-        test('does not extrapolate if manufacture year is equal to or after first MOT', async () => {
-            const tests = [
-                { completedDate: '2021-01-01T10:00:00Z', odometerValue: '25000', odometerUnit: 'MI' }
-            ];
-            const resultSame = await createMileageStats(tests, 2021);
-            expect(resultSame.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify(['2021'])));
-            expect(resultSame.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([25000])));
-
-            const resultAfter = await createMileageStats(tests, 2022);
-            expect(resultAfter.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify(['2021'])));
-            expect(resultAfter.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([25000])));
-        });
-
-        test('does not extrapolate if manufacture year is invalid or not provided', async () => {
-            const tests = [
-                { completedDate: '2021-01-01T10:00:00Z', odometerValue: '25000', odometerUnit: 'MI' }
-            ];
-            const resultNull = await createMileageStats(tests, null);
-            expect(resultNull.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify(['2021'])));
-            expect(resultNull.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([25000])));
-
-            const resultInvalid = await createMileageStats(tests, 'not-a-year');
-            expect(resultInvalid.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify(['2021'])));
-            expect(resultInvalid.mileageGraphUrl).toContain(encodeURIComponent(JSON.stringify([25000])));
-        });
-    });
+	test('charts failed tests and the drop separately', () => {
+		const readings = [
+			{ date: new Date('2022-01-01'), miles: 100000, failed: true },
+			{ date: new Date('2023-01-01'), miles: 60000, failed: false },
+		];
+		const labels = (dropIndex) => createChartConfig(readings, dropIndex).data.datasets.map(({ label }) => label);
+		expect(labels(1)).toStrictEqual(['Failed test', 'Mileage', 'Mileage dropped']);
+		expect(labels(-1)).toStrictEqual(['Failed test', 'Mileage']);
+	});
 });

@@ -5,10 +5,12 @@ import { add, isBefore, startOfDay  } from 'date-fns';
  * @TODO: add tax bands to response and testing
  */
 const RATES = {
-	POST_2017_FLAT: '£200',
-	POST_2017_FLAT_ECS: '£200 / £640',
+	POST_2017_FLAT: '£200 a year',
+	// Expensive car supplement, by list price when new. The threshold is higher for EVs
+	POST_2017_FLAT_ECS: '£200 a year (£640 if over £40k new)',
+	POST_2017_FLAT_ECS_EV: '£200 a year (£640 if over £50k new)',
 	BAND_K_CAP: 445,
-	BAND_K_CAP_TEXT: '£445 (Band K cap)',
+	BAND_K_CAP_TEXT: '£445 a year',
 	POST_2001_BANDS: [
 		{ co2: 100, band: 'A', rate: 20 },
 		{ co2: 110, band: 'B', rate: 20 },
@@ -24,14 +26,15 @@ const RATES = {
 		{ co2: 255, band: 'L', rate: 760 },
 		{ co2: 999, band: 'M', rate: 790 },
 	],
-	PRE_2001_LARGE_ENGINE: '£375',
-	PRE_2001_SMALL_ENGINE: '£230',
+	PRE_2001_LARGE_ENGINE: '£375 a year',
+	PRE_2001_SMALL_ENGINE: '£230 a year',
 };
 
 /**
  * Cutoff dates for different VED calculations
  */
 const DATES = {
+	CUTOFF_EV_ECS: startOfDay(new Date('2025-04-01')),
 	CUTOFF_2017: startOfDay(new Date('2017-04-01')),
 	CUTOFF_2006: startOfDay(new Date('2006-03-23')),
 	CUTOFF_2001: startOfDay(new Date('2001-03-01')),
@@ -88,6 +91,11 @@ function createTaxCost(ves, mot) {
 		const vedECSDateThreshold = add(registrationDate, { years: 5 });
 		
 		const hasVedECS = isBefore(startOfDay(new Date()), vedECSDateThreshold);
+		if (hasVedECS && /^electric(ity)?$/i.test(ves?.fuelType || mot?.fuelType || '')) {
+			// EVs registered before this date never pay the supplement
+			const isExempt = isBefore(registrationDate, DATES.CUTOFF_EV_ECS);
+			return { taxCost: isExempt ? RATES.POST_2017_FLAT : RATES.POST_2017_FLAT_ECS_EV };
+		}
 		return { taxCost: hasVedECS ? RATES.POST_2017_FLAT_ECS : RATES.POST_2017_FLAT}
 	}
 
@@ -101,7 +109,7 @@ function createTaxCost(ves, mot) {
 			return { taxCost: RATES.BAND_K_CAP_TEXT }
 		}
 
-		return { taxCost: `£${rate}` }
+		return { taxCost: `£${rate} a year` }
 	}
 
 	// Pre-2001 or grey import: engine capacity based
