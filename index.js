@@ -59,13 +59,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
 			command: interaction.commandName,
 			user: interaction.user.id,
 		});
-		if (interaction.replied || interaction.deferred) {
-			// await interaction.followUp({ content: "There was an error while executing this command!" });
-			await interaction.followUp({ content: error.toString() });
-		} else {
-			await interaction.reply({ content: error.toString() });
+		// The interaction may have expired, so reporting the error can fail too
+		try {
+			if (interaction.replied || interaction.deferred) {
+				// await interaction.followUp({ content: "There was an error while executing this command!" });
+				await interaction.followUp({ content: error.toString() });
+			} else {
+				await interaction.reply({ content: error.toString() });
+			}
+		} catch (replyError) {
+			logger.error('Failed to send error reply', {
+				error: replyError.stack,
+				command: interaction.commandName,
+				user: interaction.user.id,
+			});
 		}
 	}
+});
+
+// Without a listener, an 'error' event is thrown and ends the process
+client.on(Events.Error, (error) => {
+	logger.error('Discord client error', { error: error.stack });
 });
 
 // When the client is ready, run this code (only once).

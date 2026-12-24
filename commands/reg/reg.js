@@ -254,19 +254,30 @@ export default {
 		const collector = message.createMessageComponentCollector({ componentType: ComponentType.Button, time: 300000 });
 
 		collector.on('collect', async (i) => {
-			// Ensure only the user who ran the command can use the buttons
-			if (i.user.id !== interaction.user.id) {
-				await i.reply({
-					content: 'These buttons are not for you! Run the command yourself to enable interactivity.',
-					ephemeral: true,
+			// Nothing awaits this listener, so an uncaught error here would end the process
+			try {
+				// Ensure only the user who ran the command can use the buttons
+				if (i.user.id !== interaction.user.id) {
+					await i.reply({
+						content: 'These buttons are not for you! Run the command yourself to enable interactivity.',
+						ephemeral: true,
+					});
+					return;
+				}
+				await i.update({
+					embeds: [generateEmbed(i.customId)],
+					components: [getRow(i.customId)],
 				});
-				return;
+				// Only after success, as the 'end' handler renders this page again
+				currentPage = i.customId;
+			} catch (error) {
+				logger.error('Error handling button interaction', {
+					error: error.stack,
+					registration,
+					page: i.customId,
+					user: i.user.id,
+				});
 			}
-			currentPage = i.customId;
-			await i.update({
-				embeds: [generateEmbed(currentPage)],
-				components: [getRow(currentPage)],
-			});
 		});
 
 		collector.on('end', () => {

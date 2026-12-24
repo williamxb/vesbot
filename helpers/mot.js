@@ -11,6 +11,10 @@ const defectDescriptions = {
 	'(9': 'Supplementary tests for buses and coaches',
 };
 
+// Discord rejects embed field values longer than this
+const MAX_FIELD_LENGTH = 1024;
+const TRUNCATION_NOTE = '…older tests not shown';
+
 /**
  * Check defect type
  * @param {string} type Defect type
@@ -87,7 +91,12 @@ function processMotDefects(motTests) {
 		const defectSummary = formatDefectCounts(defectCount);
 
 		if (defectSummary) {
-			motDefectsSummary += `${testYear} - ${defectSummary}\n`;
+			const line = `${testYear} - ${defectSummary}\n`;
+			if (motDefectsSummary.length + line.length + TRUNCATION_NOTE.length > MAX_FIELD_LENGTH) {
+				motDefectsSummary += TRUNCATION_NOTE;
+				break;
+			}
+			motDefectsSummary += line;
 		}
 	}
 
