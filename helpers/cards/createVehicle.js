@@ -1,5 +1,5 @@
 import { calculateColour } from '#helpers/formatting/calculateColour.js';
-import { createImportStatus } from '#helpers/formatting/createImportStatus.js';
+import { createImportStatus, isImported } from '#helpers/formatting/createImportStatus.js';
 import { createLastV5 } from '#helpers/formatting/createLastV5.js';
 import { createLEZCompliance } from '#helpers/formatting/createLEZCompliance.js';
 import { createMileageStats } from '#helpers/formatting/createMileageStats.js';
@@ -40,7 +40,8 @@ function describeColour(colour) {
  */
 function createVehicle(registration, data, failed) {
 	const make = data?.ves?.make || data?.mot?.make || data?.vin?.make || data?.hpi?.make || 'Unknown make';
-	const model = data?.hpi?.model || data?.mot?.model || data?.vin?.model || '';
+	const motModel = data?.mot?.model === 'UNKNOWN' ? null : data?.mot?.model;
+	const model = data?.hpi?.model || motModel || data?.vin?.model || '';
 	const trim = data?.hpi?.derivativeShort || data?.vin?.description;
 	const { year } = createVehicleYear(data);
 	const { powertrain } = createPowertrain(data);
@@ -48,7 +49,7 @@ function createVehicle(registration, data, failed) {
 	const { lezTitle, lezStatus } = createLEZCompliance(data);
 	const [lezStandard, lezResult] = lezStatus.split('\n');
 	// Only DVLA shows whether a vehicle was imported, and a used import was not new when it was registered
-	const wasNewWhenRegistered = data?.ves && !data.ves.monthOfFirstDvlaRegistration;
+	const wasNewWhenRegistered = data?.ves && !isImported(data.ves);
 
 	return {
 		registration,
@@ -61,16 +62,21 @@ function createVehicle(registration, data, failed) {
 		],
 		vin: data?.vin?.vin,
 		motTests: data?.mot?.motTests,
+		// DVSA can still have the plate that a vehicle had before or after this one
+		otherPlate: data?.mot?.registration?.replace(/\s/g, '') !== registration ? data?.mot?.registration : null,
 		registrationDate: data?.mot?.registrationDate,
 		// Imports can arrive with an older registration date, and Northern Ireland allows 4 years
 		checkFirstMot:
 			data?.ves?.typeApproval === 'M1' &&
-			!data.ves.monthOfFirstDvlaRegistration &&
+			!isImported(data.ves) &&
 			!data?.mot?.motTests?.some((test) => test.dataSource === 'DVA NI'),
 		// A new car has no MOT history to load
 		failedApis: failed.filter((api) => api !== 'mot' || data?.ves?.motStatus !== 'No details held by DVLA'),
-		taxCost: taxCost.startsWith('£') ? taxCost : null,
+		taxCost: ['Unknown', 'Cannot calculate'].includes(taxCost) ? null : taxCost,
 		lezStatus: `${lezTitle.replace('LEZ', '**LEZ**')} ${lezResult ? `${lezResult.toLowerCase()} · ${lezStandard}` : lezStandard.toLowerCase()}`,
+		exportWarning: data?.ves?.markedForExport
+			? '**⚠️ Marked for export**\nDVLA has been told that it is leaving the UK'
+			: null,
 		...createImportStatus(data?.ves),
 		...createLastV5(data?.ves),
 		...createTaxStatus(data?.ves),

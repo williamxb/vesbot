@@ -7,10 +7,11 @@ import { toTitleCase } from '#helpers/formatting/toTitleCase.js';
  */
 function createPowertrain(data) {
 	// check ves and mot for fuelType
-	const rawFuelType = data?.mot?.fuelType || data?.ves?.fuelType;
+	const rawFuelType = data?.ves?.fuelType || data?.mot?.fuelType;
 	if (!rawFuelType) return { powertrain: 'Unknown' };
 
-	const fuelType = toTitleCase(rawFuelType);
+	// DVSA calls hybrids 'Hybrid Electric (Clean)'
+	const fuelType = toTitleCase(rawFuelType.replace(/\s*\(clean\)/i, ''));
 
 	// return 'EV' if Electric
 	if (fuelType === 'Electricity' || fuelType === 'Electric') {
@@ -20,7 +21,7 @@ function createPowertrain(data) {
 	let powertrainDetails = fuelType;
 
 	// check if M1 or bike. Return cc for bike, litres otherwise.
-	const engineCapacityCc = data?.mot?.engineCapacity || data?.ves?.engineCapacity;
+	const engineCapacityCc = data?.ves?.engineCapacity || data?.mot?.engineSize;
 	if (engineCapacityCc) {
 		const typeApproval = data?.ves?.typeApproval || '';
 		const wheelplan = data?.ves?.wheelplan || '';
