@@ -2,8 +2,11 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
+	ComponentType,
 	ContainerBuilder,
+	MenuActionItemStyle,
 	MessageFlags,
+	OverflowMenuBuilder,
 	StringSelectMenuBuilder,
 } from 'discord.js';
 import { formatReading } from '#helpers/formatting/createMileageStats.js';
@@ -33,6 +36,37 @@ const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
  */
 function formatRegistration(registration) {
 	return registration.replace(/^([A-Z]{2}\d{2})([A-Z]{3})$/, '$1 $2');
+}
+
+/**
+ * Create the menu of GOV.UK links. Links need no response from the bot, so they never expire.
+ * @param {string} registration sanitised registration
+ * @returns {OverflowMenuBuilder} menu
+ */
+function createLinkMenu(registration) {
+	return new OverflowMenuBuilder({
+		groups: [
+			{
+				label: 'Open on GOV.UK',
+				components: [
+					{
+						type: ComponentType.MenuActionItem,
+						style: MenuActionItemStyle.Link,
+						label: 'MOT history',
+						url: `https://www.check-mot.service.gov.uk/results?registration=${registration}`,
+					},
+					{
+						type: ComponentType.MenuActionItem,
+						style: MenuActionItemStyle.Link,
+						label: 'Tax and MOT status',
+						// DVLA has no link to a single vehicle, only to its search page
+						description: `You'll need to enter ${formatRegistration(registration)}`,
+						url: 'https://vehicleenquiry.service.gov.uk/?locale=en',
+					},
+				],
+			},
+		],
+	});
 }
 
 /**
@@ -161,27 +195,25 @@ function createVehicleCard(vehicle) {
 		else if (page === 'mileage') addMileage(container);
 		else addOverview(container);
 
-		if (expired) {
-			if (pages.length > 1) {
-				container.addTextDisplayComponents((text) => text.setContent('-# Run the command again to see the other pages'));
-			}
-		} else {
-			if (page === 'mot' && testsWithDefects.length > 0) {
-				container.addActionRowComponents(new ActionRowBuilder().addComponents(createTestMenu(selected)));
-			}
-			if (pages.length > 1) {
-				container.addActionRowComponents(
-					new ActionRowBuilder().addComponents(
-						pages.map((id) =>
-							new ButtonBuilder()
-								.setCustomId(id)
-								.setLabel(PAGES[id])
-								.setStyle(id === page ? ButtonStyle.Primary : ButtonStyle.Secondary),
-						),
-					),
-				);
-			}
+		if (expired && pages.length > 1) {
+			container.addTextDisplayComponents((text) => text.setContent('-# Run the command again to see the other pages'));
 		}
+		if (!expired && page === 'mot' && testsWithDefects.length > 0) {
+			container.addActionRowComponents(new ActionRowBuilder().addComponents(createTestMenu(selected)));
+		}
+
+		const controls = new ActionRowBuilder();
+		if (!expired && pages.length > 1) {
+			controls.addComponents(
+				pages.map((id) =>
+					new ButtonBuilder()
+						.setCustomId(id)
+						.setLabel(PAGES[id])
+						.setStyle(id === page ? ButtonStyle.Primary : ButtonStyle.Secondary),
+				),
+			);
+		}
+		container.addActionRowComponents(controls.addComponents(createLinkMenu(vehicle.registration)));
 
 		return { components: [container], flags: MessageFlags.IsComponentsV2 };
 	};

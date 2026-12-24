@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { jest } from '@jest/globals';
-import { MessageFlags } from 'discord.js';
+import { ComponentType, MessageFlags } from 'discord.js';
 
 const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const fetchVehicleData = jest.fn();
@@ -53,7 +53,12 @@ const getText = (payload) =>
 		.map((component) => component.content)
 		.filter(Boolean)
 		.join('\n');
-const getControls = (payload) => getComponents(payload).flatMap((component) => component.components || []);
+const getRowItems = (payload) => getComponents(payload).flatMap((component) => component.components || []);
+const getControls = (payload) => getRowItems(payload).filter((item) => item.type !== ComponentType.OverflowMenu);
+const getLinks = (payload) =>
+	getRowItems(payload)
+		.filter((item) => item.type === ComponentType.OverflowMenu)
+		.flatMap((menu) => menu.groups.flatMap((group) => group.components.map(({ url }) => url)));
 
 beforeEach(() => {
 	jest.clearAllMocks();
@@ -83,6 +88,17 @@ describe('reg pages', () => {
 		await onCollect({ user: { id: 'owner' }, customId: 'test', values: ['0'], update });
 		expect(getText(update.mock.lastCall[0])).toContain('- Offside Front Brake pad(s) less than 1.5 mm thick\n');
 		expect(logger.error).not.toHaveBeenCalled();
+	});
+
+	test('should link to GOV.UK, even after the buttons expire', async () => {
+		const links = [
+			'https://www.check-mot.service.gov.uk/results?registration=AB08XYZ',
+			'https://vehicleenquiry.service.gov.uk/?locale=en',
+		];
+		const { collector, interaction } = await runCommand();
+		expect(getLinks(interaction.editReply.mock.lastCall[0])).toStrictEqual(links);
+		collector.emit('end');
+		expect(getLinks(interaction.editReply.mock.lastCall[0])).toStrictEqual(links);
 	});
 
 	test('should show the chart on the mileage page', async () => {
