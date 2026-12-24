@@ -74,6 +74,10 @@ function createTaxCost(ves, mot) {
 	if (ves?.typeApproval && ves.typeApproval !== 'M1') {
 		return { taxCost: 'Cannot calculate' };
 	}
+	// Older vehicles have no type approval, so tell bikes and lorries apart by their wheels
+	if (!ves?.typeApproval && ves?.wheelplan && ves.wheelplan !== '2 AXLE RIGID BODY') {
+		return { taxCost: 'Cannot calculate' };
+	}
 
 	const registrationDate = parseRegistrationDate(mot, ves);
 

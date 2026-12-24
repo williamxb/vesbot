@@ -152,3 +152,13 @@ describe('fuel types without known cutoff dates', () => {
 		expect(createLEZCompliance(vehicle)).toStrictEqual({ lezTitle: '⚠️ LEZ', lezStatus: 'Cannot determine' });
 	});
 });
+
+test('should handle the name DVSA gives hybrids', () => {
+	const vehicle = { mot: { fuelType: 'Hybrid Electric (Clean)' } };
+	expect(createLEZCompliance(vehicle)).toStrictEqual({ lezTitle: '✅ LEZ', lezStatus: 'Hybrid\nCompliant' });
+});
+
+test.each(['PETROL', 'DIESEL'])('should count Euro 7 %s as compliant', (fuelType) => {
+	const vehicle = { ves: { fuelType }, euro: { euroStatus: 'EURO 7' } };
+	expect(createLEZCompliance(vehicle).lezTitle).toBe('✅ LEZ');
+});

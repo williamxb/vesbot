@@ -38,6 +38,11 @@ describe('createPowertrain', () => {
 		expect(createPowertrain(data)).toStrictEqual({ powertrain: 'Hybrid Electric' });
 	});
 
+	test('uses the names DVSA gives fields and hybrids', () => {
+		const mot = { fuelType: 'Hybrid Electric (Clean)', engineSize: '1798' };
+		expect(createPowertrain({ mot })).toStrictEqual({ powertrain: '1.8L Hybrid Electric' });
+	});
+
 	test('correctly handles 1.0L', () => {
 		const data = {
 			ves: { typeApproval: 'M1', engineCapacity: 998, fuelType: 'PETROL' },

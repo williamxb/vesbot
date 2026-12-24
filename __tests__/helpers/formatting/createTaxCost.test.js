@@ -31,6 +31,16 @@ describe('createTaxCost', () => {
 		expect(result).toStrictEqual({ taxCost: 'Cannot calculate' });
 	});
 
+	test.each(['2 WHEEL', '3 AXLE + 3 AXLE ARTIC'])(
+		'should not use car rates for %s without typeApproval',
+		(wheelplan) => {
+			const ves = { wheelplan, engineCapacity: 498, monthOfFirstRegistration: '1994-05' };
+			expect(createTaxCost(ves)).toStrictEqual({ taxCost: 'Cannot calculate' });
+			const car = { ...ves, wheelplan: '2 AXLE RIGID BODY' };
+			expect(createTaxCost(car)).toStrictEqual({ taxCost: RATES.PRE_2001_SMALL_ENGINE });
+		},
+	);
+
 	test('should return unknown if date of registration is unavailable', () => {
 		const ves = {
 			taxStatus: 'Taxed',

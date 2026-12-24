@@ -146,6 +146,22 @@ describe('createMotStatus', () => {
 		expect(createMotStatus(ves)).toStrictEqual({ motStatus: '✅ **MOT** not needed until <t:1851422400:D>' });
 	});
 
+	test('should prefer the first MOT date from DVSA', () => {
+		const mot = { motTestDueDate: '2029-09-15' };
+		const expected = { motStatus: '✅ **MOT** not needed until <t:1884168000:D>' };
+		const ves = { motStatus: 'No details held by DVLA', typeApproval: 'M1', monthOfFirstRegistration: '2025-09' };
+		expect(createMotStatus(ves, mot)).toStrictEqual(expected);
+		expect(createMotStatus(undefined, mot)).toStrictEqual(expected);
+	});
+
+	test.each([undefined, { motStatus: 'No results returned' }])('should use the MOT history if DVLA sends %j', (ves) => {
+		const status = (...expiryDates) =>
+			createMotStatus(ves, { motTests: expiryDates.map((expiryDate) => ({ expiryDate })) }).motStatus;
+		expect(status(undefined, '2025-12-26', '2024-12-26')).toBe('✅ **MOT** until <t:1766750400:D>');
+		expect(status('2024-11-23')).toBe('❌ **MOT** expired <t:1732363200:R>');
+		expect(status(undefined)).toBe('❔ **MOT** status unknown');
+	});
+
 	test('should add relative time in the last 30 days', () => {
 		const ves = { motStatus: 'Valid', motExpiryDate: '2025-10-27' };
 		expect(createMotStatus(ves).motStatus).toBe('✅ **MOT** until <t:1761566400:D> (<t:1761566400:R>)');

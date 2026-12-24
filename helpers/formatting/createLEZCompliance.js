@@ -12,7 +12,7 @@ function createLEZCompliance(data) {
 	if (!data?.ves?.fuelType && !data?.mot?.fuelType) return { lezTitle: '⚠️ LEZ', lezStatus: 'Cannot determine' };
 
 	// ves/mot return TitleCase and UPPERCASE respectively. let's use one standard
-	const fuelType = toTitleCase(data?.ves?.fuelType || data?.mot?.fuelType);
+	const fuelType = toTitleCase(data?.ves?.fuelType || data?.mot?.fuelType).replace(' (clean)', '');
 
 	// electric/hybrid assumed to be compliant
 	if (['Electricity', 'Electric', 'Hybrid Electric'].includes(fuelType)) {
@@ -24,9 +24,9 @@ function createLEZCompliance(data) {
 	if (data?.euro?.euroStatus !== 'None' && data?.euro?.euroStatus) {
 		const euroStatus = toTitleCase(data.euro.euroStatus);
 
-		// petrol - Euro 4 to 6 are compliant
+		// petrol - Euro 4 and later are compliant
 		if (fuelType === 'Petrol') {
-			const regex = /[4-6]+/g;
+			const regex = /[4-9]/;
 			if (regex.test(euroStatus)) {
 				return { lezTitle: '✅ LEZ', lezStatus: `${euroStatus} ${fuelType}\nCompliant` };
 			} else {
@@ -34,9 +34,9 @@ function createLEZCompliance(data) {
 			}
 		}
 
-		// diesel - Euro 6 are compliant
+		// diesel - Euro 6 and later are compliant
 		if (fuelType === 'Diesel') {
-			const regex = /[6]+/g;
+			const regex = /[6-9]/;
 			if (regex.test(euroStatus)) {
 				return { lezTitle: '✅ LEZ', lezStatus: `${euroStatus} ${fuelType}\nCompliant` };
 			} else {

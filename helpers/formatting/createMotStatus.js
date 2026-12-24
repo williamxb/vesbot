@@ -1,13 +1,29 @@
 import { describeExpiry, discordDate } from '#helpers/formatting/discordDate.js';
 
 /**
+ * Describe an expiry date of an MOT
+ * @param {string} date expiry date
+ * @returns {string|null} MOT status, or null if the date is missing or invalid
+ */
+function describeMotExpiry(date) {
+	const expiry = describeExpiry(date);
+	return expiry && `${expiry.expired ? '❌' : '✅'} **MOT** ${expiry.text}`;
+}
+
+/**
  * Create MOT status
  * @param {Object} ves data from DVLA VES API
  * @param {Object} mot data from DVSA MOT API
  * @returns {Object} one-line description of MOT status
  */
 function createMotStatus(ves, mot) {
+	// DVSA sends this until the first test. It allows for the longer wait in Northern Ireland
+	const firstDue = discordDate(mot?.motTestDueDate);
+	const isFirstDue = firstDue && new Date(mot.motTestDueDate) > new Date();
+
 	if (ves?.motStatus === 'No details held by DVLA') {
+		if (isFirstDue) return { motStatus: `✅ **MOT** not needed until ${firstDue}` };
+
 		const firstRegistrationDate = mot?.registrationDate || ves?.monthOfFirstRegistration;
 
 		// New car, no MOT required yet
@@ -22,13 +38,21 @@ function createMotStatus(ves, mot) {
 		return { motStatus: '⚠️ **MOT** no history held by DVLA' };
 	}
 
-	if (!['Valid', 'Not valid'].includes(ves?.motStatus)) return { motStatus: '❔ **MOT** status unknown' };
+	if (!['Valid', 'Not valid'].includes(ves?.motStatus)) {
+		// DVLA can't tell, but the MOT history might
+		if (isFirstDue) return { motStatus: `✅ **MOT** not needed until ${firstDue}` };
+		const [latestExpiry] = (mot?.motTests || [])
+			.map((test) => test.expiryDate)
+			.filter(Boolean)
+			.sort()
+			.reverse();
+		return { motStatus: describeMotExpiry(latestExpiry) ?? '❔ **MOT** status unknown' };
+	}
 
 	const expiry = describeExpiry(ves.motExpiryDate);
 
-	if (expiry?.expired) return { motStatus: `❌ **MOT** ${expiry.text}` };
-	if (ves.motStatus === 'Not valid') return { motStatus: '❌ **MOT** not valid' };
-	return { motStatus: `✅ **MOT** ${expiry ? expiry.text : 'valid, expiry unknown'}` };
+	if (ves.motStatus === 'Not valid' && !expiry?.expired) return { motStatus: '❌ **MOT** not valid' };
+	return { motStatus: describeMotExpiry(ves.motExpiryDate) ?? '✅ **MOT** valid, expiry unknown' };
 }
 
 export { createMotStatus };

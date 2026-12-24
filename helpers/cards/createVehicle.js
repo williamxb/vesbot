@@ -1,5 +1,5 @@
 import { calculateColour } from '#helpers/formatting/calculateColour.js';
-import { createImportStatus } from '#helpers/formatting/createImportStatus.js';
+import { createImportStatus, isImported } from '#helpers/formatting/createImportStatus.js';
 import { createLastV5 } from '#helpers/formatting/createLastV5.js';
 import { createLEZCompliance } from '#helpers/formatting/createLEZCompliance.js';
 import { createMileageStats } from '#helpers/formatting/createMileageStats.js';
@@ -48,7 +48,7 @@ function createVehicle(registration, data, failed) {
 	const { lezTitle, lezStatus } = createLEZCompliance(data);
 	const [lezStandard, lezResult] = lezStatus.split('\n');
 	// Only DVLA shows whether a vehicle was imported, and a used import was not new when it was registered
-	const wasNewWhenRegistered = data?.ves && !data.ves.monthOfFirstDvlaRegistration;
+	const wasNewWhenRegistered = data?.ves && !isImported(data.ves);
 
 	return {
 		registration,
@@ -65,7 +65,7 @@ function createVehicle(registration, data, failed) {
 		// Imports can arrive with an older registration date, and Northern Ireland allows 4 years
 		checkFirstMot:
 			data?.ves?.typeApproval === 'M1' &&
-			!data.ves.monthOfFirstDvlaRegistration &&
+			!isImported(data.ves) &&
 			!data?.mot?.motTests?.some((test) => test.dataSource === 'DVA NI'),
 		// A new car has no MOT history to load
 		failedApis: failed.filter((api) => api !== 'mot' || data?.ves?.motStatus !== 'No details held by DVLA'),
