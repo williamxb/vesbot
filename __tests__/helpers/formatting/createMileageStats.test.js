@@ -15,6 +15,7 @@ describe('createMileageStats', () => {
 			averageMileage: null,
 			mileageWarning: null,
 			mileageChart: null,
+			mileageReadings: [],
 		};
 		expect(createMileageStats([])).toStrictEqual(empty);
 		expect(createMileageStats(null)).toStrictEqual(empty);
@@ -42,6 +43,19 @@ describe('createMileageStats', () => {
 		expect(result.mileageWarning).toContain('Mileage dropped by 40,000');
 		expect(result.mileageWarning).toContain('100,000 mi in 2022, then 60,000 mi in 2023');
 		expect(result.averageMileage).toBeNull();
+	});
+
+	test('lists readings from newest to oldest, with the failed test and the drop', () => {
+		const { mileageReadings } = createMileageStats([
+			reading('2022-01-01', '100000'),
+			reading('2024-01-01', '70000', 'MI', 'FAILED'),
+			reading('2023-01-01', '60000'),
+		]);
+		expect(mileageReadings).toMatchObject([
+			{ text: '70,000 mi', failed: true, dropped: false },
+			{ text: '60,000 mi', failed: false, dropped: true },
+			{ text: '100,000 mi', failed: false, dropped: false },
+		]);
 	});
 
 	test('ignores small typing errors', () => {

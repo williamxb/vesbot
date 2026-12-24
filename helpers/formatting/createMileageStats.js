@@ -94,7 +94,7 @@ function createChartConfig(readings, dropIndex) {
 /**
  * Create mileage summary
  * @param {Array} motTests motTests from MOT API
- * @returns {Object} last reading, yearly average, drop warning and chart config, each null if unavailable
+ * @returns {Object} last reading, yearly average, drop warning and chart config, each null if unavailable, and readings from newest to oldest
  */
 function createMileageStats(motTests) {
 	const readings = (motTests || [])
@@ -117,6 +117,7 @@ function createMileageStats(motTests) {
 			averageMileage: null,
 			mileageWarning: null,
 			mileageChart: null,
+			mileageReadings: [],
 		};
 	}
 
@@ -147,6 +148,9 @@ function createMileageStats(motTests) {
 		averageMileage,
 		mileageWarning,
 		mileageChart: createChartConfig(readings, dropIndex),
+		mileageReadings: readings
+			.map(({ date, text, failed }, i) => ({ date, text, failed, dropped: i === dropIndex }))
+			.reverse(),
 	};
 }
 
