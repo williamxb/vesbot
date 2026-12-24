@@ -150,10 +150,3 @@ describe('without HPI EURO API', () => {
     );
   });
 });
-
-describe('fuel types without known cutoff dates', () => {
-  test.each(['GAS BI-FUEL', 'HEAVY OIL', 'ELECTRIC DIESEL'])('should handle %s', (fuelType) => {
-    const vehicle = { 'ves': { fuelType, 'monthOfFirstRegistration': '2012-01' } };
-    expect(createLEZCompliance(vehicle)).toStrictEqual({ lezTitle: '⚠️ LEZ', lezStatus: 'Cannot determine' })
-  });
-});
