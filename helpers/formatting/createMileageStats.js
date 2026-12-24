@@ -170,7 +170,13 @@ function createChartConfig(readings, dropIndex, start = null) {
 		options: {
 			legend: { labels: { fontColor } },
 			scales: {
-				yAxes: [{ gridLines, ticks: { fontColor, beginAtZero: true, maxTicksLimit: 6 } }],
+				yAxes: [
+					{
+						gridLines,
+						ticks: { fontColor, beginAtZero: true, maxTicksLimit: 6 },
+						scaleLabel: { display: true, labelString: 'Miles', fontColor },
+					},
+				],
 				xAxes: [
 					{
 						gridLines,
