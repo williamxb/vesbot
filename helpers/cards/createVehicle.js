@@ -69,7 +69,7 @@ function createVehicle(registration, data, failed) {
 			!data?.mot?.motTests?.some((test) => test.dataSource === 'DVA NI'),
 		// A new car has no MOT history to load
 		failedApis: failed.filter((api) => api !== 'mot' || data?.ves?.motStatus !== 'No details held by DVLA'),
-		taxCost: taxCost.startsWith('£') ? taxCost : null,
+		taxCost: ['Unknown', 'Cannot calculate'].includes(taxCost) ? null : taxCost,
 		lezStatus: `${lezTitle.replace('LEZ', '**LEZ**')} ${lezResult ? `${lezResult.toLowerCase()} · ${lezStandard}` : lezStandard.toLowerCase()}`,
 		exportWarning: data?.ves?.markedForExport
 			? '**⚠️ Marked for export**\nDVLA has been told that it is leaving the UK'

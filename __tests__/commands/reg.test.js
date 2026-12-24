@@ -182,6 +182,13 @@ describe('reg pages', () => {
 		expect(getText(interaction.editReply.mock.lastCall[0])).toContain('**⚠️ Marked for export**');
 	});
 
+	test('should say when it cannot work out HGV tax', async () => {
+		const ves = { taxStatus: 'Taxed', taxDueDate: '2099-01-01', typeApproval: 'N3' };
+		fetchVehicleData.mockResolvedValue({ data: { ves }, failed: [] });
+		const { interaction } = await runCommand();
+		expect(getText(interaction.editReply.mock.lastCall[0])).toMatch(/\*\*Tax\*\* until .* · can't calculate HGV rates/);
+	});
+
 	test('should list recent readings when the chart is unavailable, then try the chart again', async () => {
 		const [failed, passed] = vehicle.mot.motTests;
 		const older = Array.from({ length: 10 }, (_, i) => ({

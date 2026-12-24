@@ -33,6 +33,9 @@ const RATES = {
 	PRE_2001_SMALL_ENGINE: '£230 a year',
 };
 
+// Goods vehicles above this weight are taxed as HGVs
+const MAX_LIGHT_WEIGHT_KG = 3500;
+
 /**
  * Cutoff dates for different VED calculations
  */
@@ -66,18 +69,42 @@ function isHistoric(buildYear) {
 }
 
 /**
+ * Check if a vehicle is taxed as a car
+ * @param {Object} ves data from DVLA VES API
+ * @returns {boolean} true for cars, and for vehicles that can't be told apart from one
+ */
+function hasCarRates(ves) {
+	if (ves?.typeApproval) return ves.typeApproval === 'M1';
+	// Older vehicles have no type approval
+	if (ves?.revenueWeight > MAX_LIGHT_WEIGHT_KG) return false;
+	return !ves?.wheelplan || ves.wheelplan === '2 AXLE RIGID BODY';
+}
+
+/**
+ * Name a type of vehicle that has its own tax rates
+ * @param {Object} ves data from DVLA VES API, for a vehicle that is not taxed as a car
+ * @returns {string|null} type, or null if unclear
+ */
+function describeOtherVehicle({ typeApproval = '', wheelplan = '', revenueWeight = 0 }) {
+	if (/^L/i.test(typeApproval) || wheelplan.includes('2 WHEEL')) return 'motorbike';
+	// Buses and trailers have a type approval that starts with M or O
+	if (typeApproval && !/^N/i.test(typeApproval)) return null;
+	const isHeavy =
+		/^N[23]/i.test(typeApproval) || revenueWeight > MAX_LIGHT_WEIGHT_KG || /ARTIC|[3-9] AXLE/.test(wheelplan);
+	if (isHeavy) return 'HGV';
+	return /^N1/i.test(typeApproval) ? 'van' : null;
+}
+
+/**
  * Create vehicle tax cost
  * @param {Object} ves data from DVLA VES API
  * @param {Object} mot data from DVSA MOT API
  * @returns {Object} calculated tax cost
  */
 function createTaxCost(ves, mot) {
-	if (ves?.typeApproval && ves.typeApproval !== 'M1') {
-		return { taxCost: 'Cannot calculate' };
-	}
-	// Older vehicles have no type approval, so tell bikes and lorries apart by their wheels
-	if (!ves?.typeApproval && ves?.wheelplan && ves.wheelplan !== '2 AXLE RIGID BODY') {
-		return { taxCost: 'Cannot calculate' };
+	if (!hasCarRates(ves)) {
+		const type = describeOtherVehicle(ves);
+		return { taxCost: type ? `can't calculate ${type} rates` : 'Cannot calculate' };
 	}
 
 	const registrationDate = parseRegistrationDate(mot, ves);

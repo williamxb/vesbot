@@ -24,22 +24,23 @@ describe('createTaxCost', () => {
 		expect(result).toStrictEqual({ taxCost: 'Unknown' });
 	});
 
-	test('should return Cannot calculate if typeApproval is not M1', () => {
-		const ves = { typeApproval: 'L1e' };
-		const mot = {};
-		const result = createTaxCost(ves, mot);
-		expect(result).toStrictEqual({ taxCost: 'Cannot calculate' });
+	test.each([
+		[{ typeApproval: 'L3e' }, "can't calculate motorbike rates"],
+		[{ wheelplan: '2 WHEEL', engineCapacity: 498 }, "can't calculate motorbike rates"],
+		[{ typeApproval: 'N1', revenueWeight: 3500 }, "can't calculate van rates"],
+		[{ typeApproval: 'N3' }, "can't calculate HGV rates"],
+		[{ wheelplan: '3 AXLE + 3 AXLE ARTIC', revenueWeight: 44000 }, "can't calculate HGV rates"],
+		[{ wheelplan: '2 AXLE RIGID BODY', revenueWeight: 7500 }, "can't calculate HGV rates"],
+		[{ typeApproval: 'M3', revenueWeight: 18000 }, 'Cannot calculate'],
+		[{ wheelplan: 'NON STANDARD' }, 'Cannot calculate'],
+	])('should not use car rates for %j', (ves, taxCost) => {
+		expect(createTaxCost({ ...ves, monthOfFirstRegistration: '1994-05' })).toStrictEqual({ taxCost });
 	});
 
-	test.each(['2 WHEEL', '3 AXLE + 3 AXLE ARTIC'])(
-		'should not use car rates for %s without typeApproval',
-		(wheelplan) => {
-			const ves = { wheelplan, engineCapacity: 498, monthOfFirstRegistration: '1994-05' };
-			expect(createTaxCost(ves)).toStrictEqual({ taxCost: 'Cannot calculate' });
-			const car = { ...ves, wheelplan: '2 AXLE RIGID BODY' };
-			expect(createTaxCost(car)).toStrictEqual({ taxCost: RATES.PRE_2001_SMALL_ENGINE });
-		},
-	);
+	test('should use car rates for older cars without typeApproval', () => {
+		const ves = { wheelplan: '2 AXLE RIGID BODY', engineCapacity: 1300, monthOfFirstRegistration: '1994-05' };
+		expect(createTaxCost(ves)).toStrictEqual({ taxCost: RATES.PRE_2001_SMALL_ENGINE });
+	});
 
 	test('should return unknown if date of registration is unavailable', () => {
 		const ves = {
