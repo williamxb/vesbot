@@ -1,14 +1,7 @@
-import {
-	ActionRowBuilder,
-	ApplicationIntegrationType,
-	ButtonBuilder,
-	ButtonStyle,
-	ComponentType,
-	EmbedBuilder,
-	InteractionContextType,
-	SlashCommandBuilder,
-} from 'discord.js';
+import { ApplicationIntegrationType, InteractionContextType, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { fetchVehicleData } from '#helpers/apis/fetchVehicleData.js';
+import { createErrorCard } from '#helpers/cards/errorCard.js';
+import { createVehicleCard, DEFECTS_ID, formatRegistration } from '#helpers/cards/vehicleCard.js';
 import { calculateColour } from '#helpers/formatting/calculateColour.js';
 import { createImportStatus } from '#helpers/formatting/createImportStatus.js';
 import { createLastV5 } from '#helpers/formatting/createLastV5.js';
@@ -20,11 +13,31 @@ import { createTaxCost } from '#helpers/formatting/createTaxCost.js';
 import { createTaxStatus } from '#helpers/formatting/createTaxStatus.js';
 import { createVehicleYear } from '#helpers/formatting/createVehicleYear.js';
 import logger from '#helpers/logger.js';
-import { processMotDefects } from '#helpers/mot.js';
 import { sanitiseInput } from '#helpers/validation/sanitiseInput.js';
 import { validateRegistration } from '#helpers/validation/validateRegistration.js';
 
-// Embed builder and command handler
+/**
+ * Convert an all-capitals name to title case, leaving short names such as BMW and mixed-case names alone
+ * @param {string} name make or model
+ * @returns {string} name for display
+ */
+function titleCaseName(name) {
+	return name.replace(/[A-Z]{4,}/g, (word) => word.charAt(0) + word.slice(1).toLowerCase());
+}
+
+/**
+ * Describe a colour, with an emoji where one matches
+ * @param {string} colour colour from DVLA VES API
+ * @returns {string|null} colour for display
+ */
+function describeColour(colour) {
+	if (!colour) return null;
+	const emoji = calculateColour(colour);
+	const name = colour.charAt(0) + colour.slice(1).toLowerCase();
+	return emoji === colour ? name : `${emoji} ${name}`;
+}
+
+// Command handler
 export default {
 	data: new SlashCommandBuilder()
 		.setName('reg')
@@ -36,26 +49,28 @@ export default {
 		.setIntegrationTypes(ApplicationIntegrationType.UserInstall, ApplicationIntegrationType.GuildInstall),
 
 	async execute(interaction) {
-		// acknowledge interaction
-		await interaction.deferReply();
-
 		const registration = sanitiseInput(interaction.options.getString('registration'));
 
 		if (!validateRegistration(registration)) {
-			// Input failed validation
-			const embed = new EmbedBuilder()
-				.setTitle(`Registration failed validation.`)
-				.addFields({ name: 'Registration', value: registration, inline: true })
-				.setColor(0xff0000);
-			const message = await interaction.editReply({ embeds: [embed] });
+			// Checked before deferring, as only the first response can choose to be private
 			logger.warn(`Registration failed validation`, {
 				registration,
 				user: interaction.user.id,
 				guildId: interaction.guildId,
-				messageUrl: message.url,
 			});
-			return message;
+			return interaction.reply(
+				createErrorCard("That isn't a UK registration", "Try something like AB12 CDE. Spaces don't matter."),
+			);
 		}
+
+		// acknowledge interaction
+		await interaction.deferReply();
+
+		// The deferred reply is public, so it is replaced with a private message
+		const replyPrivately = async (title, advice) => {
+			await interaction.deleteReply();
+			return interaction.followUp(createErrorCard(title, advice));
+		};
 
 		let data, failed;
 		try {
@@ -69,79 +84,66 @@ export default {
 				user: interaction.user.id,
 				guildId: interaction.guildId,
 			});
-			const embed = new EmbedBuilder()
-				.setTitle(`An error occurred fetching vehicle data.`)
-				.setDescription(error.message || `Registration \`${registration}\` could not be processed.`)
-				.setColor(0xffaa00);
-			return interaction.editReply({ embeds: [embed] });
+			return replyPrivately(
+				`Couldn't look up ${formatRegistration(registration)}`,
+				'The vehicle data services are not responding. Try again in a few minutes.',
+			);
 		}
 
 		if (Object.keys(data).length === 0) {
 			// Registration does not exist
-			const embed = new EmbedBuilder()
-				.setTitle(`Vehicle not found.`)
-				.addFields({ name: 'Is the registration correct?', value: registration, inline: true })
-				.setColor(0xffaa00);
-			const message = await interaction.editReply({ embeds: [embed] });
 			logger.info(`Vehicle not found`, {
 				registration,
 				user: interaction.user.id,
 				guildId: interaction.guildId,
-				messageUrl: message.url,
 			});
-			return message;
+			return replyPrivately(
+				`No vehicle found for ${formatRegistration(registration)}`,
+				'Check for mix-ups such as O and 0, or I and 1.',
+			);
 		}
 
-		const embedData = {
-			make: data?.ves?.make || data?.mot?.make || data?.vin?.make || data?.hpi?.make || 'Unknown Make',
-			model: data?.hpi?.model || data?.mot?.model || data?.vin?.model || 'Unknown Model',
-			trim: data?.hpi?.derivativeShort || data?.vin?.description || 'No trim level found',
-			colour: calculateColour(data?.ves?.colour) || '',
-			vin: data?.vin?.vin ? `\`${data.vin.vin}\`` : 'Unknown', // wrap in backticks
-			powertrain: '', // calculated
-			lastV5: '', // calculated
-			year: '', // calculated
-			isImported: '', // calculated
-			taxTitle: '', // calculated
-			taxStatus: '', // calculated
-			motTitle: '', // calculated
-			motStatus: '', // calculated
-			motDefectsSummary: '', //calculated
-			mileageSummary: '', // calculated
-			currentMileage: '', // calculated
-			mileageGraphUrl: '', // calculated
-			taxCost: '', // calculated
-			lezTitle: '', // calculated
-			lezStatus: '', // calculated
-			embedColour: 0x4caf50, // calculated (default green)
+		const make = data?.ves?.make || data?.mot?.make || data?.vin?.make || data?.hpi?.make || 'Unknown make';
+		const model = data?.hpi?.model || data?.mot?.model || data?.vin?.model || '';
+		const trim = data?.hpi?.derivativeShort || data?.vin?.description;
+		const { year } = createVehicleYear(data);
+		const { powertrain } = createPowertrain(data);
+		const { taxCost } = createTaxCost(data?.ves, data?.mot);
+		const { lezTitle, lezStatus } = createLEZCompliance(data);
+		const [lezStandard, lezResult] = lezStatus.split('\n');
+
+		const vehicle = {
+			registration,
+			name: `${year}${titleCaseName(make)} ${titleCaseName(model)}`.trim(),
+			details: [
+				trim,
+				// The trim usually includes the engine
+				(!trim || powertrain === 'EV') && powertrain !== 'Unknown' && powertrain,
+				describeColour(data?.ves?.colour),
+			],
+			vin: data?.vin?.vin,
+			motTests: data?.mot?.motTests,
+			registrationDate: data?.mot?.registrationDate,
+			// Imports can arrive with an older registration date, and Northern Ireland allows 4 years
+			checkFirstMot:
+				data?.ves?.typeApproval === 'M1' &&
+				!data.ves.monthOfFirstDvlaRegistration &&
+				!data?.mot?.motTests?.some((test) => test.dataSource === 'DVA NI'),
+			// A new car has no MOT history to load
+			failedApis: failed.filter((api) => api !== 'mot' || data?.ves?.motStatus !== 'No details held by DVLA'),
+			taxCost: taxCost.startsWith('£') ? taxCost : null,
+			lezStatus: `${lezTitle.replace('LEZ', '**LEZ**')} ${lezResult ? `${lezResult.toLowerCase()} · ${lezStandard}` : lezStandard.toLowerCase()}`,
+			...createImportStatus(data?.ves),
+			...createLastV5(data?.ves),
+			...createTaxStatus(data?.ves),
+			...createMotStatus(data?.ves, data?.mot),
+			...(await createMileageStats(data?.mot?.motTests)),
 		};
+		const card = createVehicleCard(vehicle);
 
-		const mileageStats = await createMileageStats(
-			data?.mot?.motTests,
-			data?.ves?.yearOfManufacture ||
-				data?.mot?.manufactureYear ||
-				data?.mot?.manufactureDate ||
-				data?.vin?.plate_lookup?.year,
-		);
-
-		// Assign calculated data
-		Object.assign(
-			embedData,
-			createVehicleYear(data),
-			createImportStatus(data?.ves),
-			createLastV5(data?.ves),
-			createLEZCompliance(data),
-			createTaxStatus(data?.ves),
-			createTaxCost(data?.ves, data?.mot),
-			createMotStatus(data?.ves, data?.mot),
-			createPowertrain(data),
-			processMotDefects(data?.mot?.motTests),
-			mileageStats,
-		);
-
-		// Create embed colour
-		let isRed = false;
-		let isAmber = false;
+		// Create accent colour
+		let isRed = card.latestTestFailed;
+		let isAmber = card.hasWarnings;
 		const now = new Date();
 		const in30Days = new Date();
 		in30Days.setDate(now.getDate() + 30);
@@ -176,72 +178,12 @@ export default {
 			}
 		}
 
-		if (isRed) {
-			embedData.embedColour = 0xe53935; // Red
-		} else if (isAmber) {
-			embedData.embedColour = 0xffb300; // Amber
-		}
+		if (isRed) vehicle.accentColour = 0xe53935;
+		else if (isAmber) vehicle.accentColour = 0xffb300;
+		else vehicle.accentColour = 0x4caf50;
 
-		const generateEmbed = (page) => {
-			const embed = new EmbedBuilder()
-				.setTitle(`${embedData.colour} ${embedData.year}${embedData.make} ${embedData.model}`)
-				.setDescription(`${embedData.isImported}${embedData.trim}`)
-				.setFooter({ text: `${registration}${failed}` })
-				.setColor(embedData.embedColour);
-
-			if (page === 'overview') {
-				embed.addFields([
-					{ name: embedData.taxTitle || 'Tax Status', value: embedData.taxStatus },
-					{ name: embedData.motTitle || 'MOT Status', value: embedData.motStatus },
-					{ name: embedData.lezTitle || 'LEZ Status', value: embedData.lezStatus },
-				]);
-				if (embedData.currentMileage && embedData.currentMileage !== 'Unknown') {
-					embed.addFields([{ name: 'Last Known Mileage', value: embedData.currentMileage, inline: true }]);
-				}
-			} else if (page === 'details') {
-				embed.addFields([
-					{ name: 'VIN', value: embedData.vin, inline: true },
-					{ name: 'Last V5C', value: embedData.lastV5, inline: true },
-					{ name: 'Powertrain', value: embedData.powertrain },
-					{ name: 'Tax Cost', value: embedData.taxCost, inline: true },
-				]);
-			} else if (page === 'history') {
-				if (embedData.mileageSummary) {
-					embed.addFields([{ name: 'Mileage History', value: embedData.mileageSummary, inline: false }]);
-				}
-				embed.addFields([
-					{ name: 'Last 5 years MOT Defects', value: embedData.motDefectsSummary || 'No MOT defects', inline: false },
-				]);
-
-				if (embedData.mileageGraphUrl) {
-					embed.setImage(embedData.mileageGraphUrl);
-				}
-			}
-			return embed;
-		};
-
-		const getRow = (currentPage) => {
-			return new ActionRowBuilder().addComponents(
-				new ButtonBuilder()
-					.setCustomId('overview')
-					.setLabel('Overview')
-					.setStyle(currentPage === 'overview' ? ButtonStyle.Primary : ButtonStyle.Secondary),
-				new ButtonBuilder()
-					.setCustomId('details')
-					.setLabel('Details')
-					.setStyle(currentPage === 'details' ? ButtonStyle.Primary : ButtonStyle.Secondary),
-				new ButtonBuilder()
-					.setCustomId('history')
-					.setLabel('History')
-					.setStyle(currentPage === 'history' ? ButtonStyle.Primary : ButtonStyle.Secondary),
-			);
-		};
-
-		let currentPage = 'overview';
-		const message = await interaction.editReply({
-			embeds: [generateEmbed(currentPage)],
-			components: [getRow(currentPage)],
-		});
+		let view = { page: 'overview' };
+		const message = await interaction.editReply(card.render(view));
 
 		logger.info(`Successfully processed registration`, {
 			registration,
@@ -251,57 +193,36 @@ export default {
 		});
 
 		// Interactive Component Collector (5-minute timeout)
-		const collector = message.createMessageComponentCollector({ componentType: ComponentType.Button, time: 300000 });
+		const collector = message.createMessageComponentCollector({ time: 300000 });
 
 		collector.on('collect', async (i) => {
 			// Nothing awaits this listener, so an uncaught error here would end the process
 			try {
-				// Ensure only the user who ran the command can use the buttons
+				// Ensure only the user who ran the command can use the controls
 				if (i.user.id !== interaction.user.id) {
 					await i.reply({
-						content: 'These buttons are not for you! Run the command yourself to enable interactivity.',
-						ephemeral: true,
+						content: 'These controls are not for you! Run the command yourself to use them.',
+						flags: MessageFlags.Ephemeral,
 					});
 					return;
 				}
-				await i.update({
-					embeds: [generateEmbed(i.customId)],
-					components: [getRow(i.customId)],
-				});
+				const nextView = { page: i.customId === DEFECTS_ID ? 'mot' : i.customId };
+				await i.update(card.render(nextView));
 				// Only after success, as the 'end' handler renders this page again
-				currentPage = i.customId;
+				view = nextView;
 			} catch (error) {
-				logger.error('Error handling button interaction', {
+				logger.error('Error handling component interaction', {
 					error: error.stack,
 					registration,
-					page: i.customId,
+					component: i.customId,
 					user: i.user.id,
 				});
 			}
 		});
 
 		collector.on('end', () => {
-			// Disable buttons after timeout
-			const disabledRow = new ActionRowBuilder().addComponents(
-				new ButtonBuilder()
-					.setCustomId('overview')
-					.setLabel('Overview')
-					.setStyle(ButtonStyle.Secondary)
-					.setDisabled(true),
-				new ButtonBuilder()
-					.setCustomId('details')
-					.setLabel('Details')
-					.setStyle(ButtonStyle.Secondary)
-					.setDisabled(true),
-				new ButtonBuilder()
-					.setCustomId('history')
-					.setLabel('History')
-					.setStyle(ButtonStyle.Secondary)
-					.setDisabled(true),
-			);
-			const expiredEmbed = generateEmbed(currentPage);
-			expiredEmbed.setFooter({ text: `${registration}${failed} \n\nButtons expired, resend command to interact` });
-			interaction.editReply({ embeds: [expiredEmbed], components: [disabledRow] }).catch(() => {});
+			// Remove the controls after timeout
+			interaction.editReply(card.render({ ...view, expired: true })).catch(() => {});
 		});
 
 		return message;

@@ -13,10 +13,7 @@ describe('createTaxStatus', () => {
     test('should handle missing input', () => {
       const ves = {};
       const result = createTaxStatus(ves);
-      expect(result).toStrictEqual({
-        taxStatus: 'Status is unavailable',
-        taxTitle: 'Tax status unknown',
-      });
+      expect(result).toStrictEqual({ taxStatus: '❔ **Tax** status unknown' });
     });
 
     test('should handle missing taxStatus', () => {
@@ -38,10 +35,7 @@ describe('createTaxStatus', () => {
         monthOfFirstRegistration: '2013-03',
       };
       const result = createTaxStatus(ves);
-      expect(result).toStrictEqual({
-        taxStatus: 'Status is unavailable',
-        taxTitle: 'Tax status unknown',
-      });
+      expect(result).toStrictEqual({ taxStatus: '❔ **Tax** status unknown' });
     });
 
     test('should handle missing taxDueDate', () => {
@@ -63,10 +57,7 @@ describe('createTaxStatus', () => {
         monthOfFirstRegistration: '2013-03',
       };
       const result = createTaxStatus(ves);
-      expect(result).toStrictEqual({
-        taxStatus: 'Could not determine expiry',
-        taxTitle: '✅ Tax valid',
-      });
+      expect(result).toStrictEqual({ taxStatus: '✅ **Tax** valid, expiry unknown' });
     });
   });
 
@@ -89,10 +80,7 @@ describe('createTaxStatus', () => {
       monthOfFirstRegistration: '2013-03',
     };
     const result = createTaxStatus(ves);
-    expect(result).toStrictEqual({
-      taxStatus: "Vehicle is off the road",
-      taxTitle: "⚠️ SORN",
-    });
+    expect(result).toStrictEqual({ taxStatus: '⚠️ **Tax** SORN, off the road' });
   });
 
   test('should handle taxed vehicles', () => {
@@ -114,10 +102,7 @@ describe('createTaxStatus', () => {
       monthOfFirstRegistration: '2013-03',
     };
     const result = createTaxStatus(ves);
-    expect(result).toStrictEqual({
-      taxStatus: 'Expires in about 1 year',
-      taxTitle: '✅ Tax valid',
-    });
+    expect(result).toStrictEqual({ taxStatus: '✅ **Tax** until <t:1793534400:D>' });
   });
 
   test('should handle untaxed vehicles', () => {
@@ -139,10 +124,7 @@ describe('createTaxStatus', () => {
       monthOfFirstRegistration: '2014-09',
     };
     const result = createTaxStatus(ves);
-    expect(result).toStrictEqual({
-      taxStatus: 'Expired 4 days ago',
-      taxTitle: '❌ Tax expired',
-    });
+    expect(result).toStrictEqual({ taxStatus: '❌ **Tax** expired <t:1760356800:R>' });
   });
 
   test('should handle vehicle with tax expiring today', () => {
@@ -164,10 +146,7 @@ describe('createTaxStatus', () => {
       monthOfFirstRegistration: '2014-09',
     };
     const result = createTaxStatus(ves);
-    expect(result).toStrictEqual({
-      taxStatus: 'Expires today',
-      taxTitle: '✅ Tax valid',
-    });
+    expect(result).toStrictEqual({ taxStatus: '✅ **Tax** expires today' });
   });
 
   afterEach(() => {

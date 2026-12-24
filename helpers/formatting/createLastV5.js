@@ -1,17 +1,12 @@
-import { formatDistance, format  } from 'date-fns';
+import { discordDate } from '#helpers/formatting/discordDate.js';
 
 /**
  * Create last V5C issue date
  * @param {Object} vehicle data from DVLA VES API
- * @returns {string} last V5C issue date formatted
+ * @returns {Object} last V5C issue date, or null if unknown
  */
 function createLastV5(vehicle) {
-  if (!vehicle?.dateOfLastV5CIssued) return { lastV5: 'Unknown' };
-
-  const currentDate = new Date();
-  const lastV5Date = new Date(vehicle.dateOfLastV5CIssued);
-
-  return { lastV5: `${formatDistance(lastV5Date, currentDate, { addSuffix: true })}\n${format(lastV5Date, 'dd/MM/yyyy')}`};
+	return { lastV5: discordDate(vehicle?.dateOfLastV5CIssued) };
 }
 
 export { createLastV5 };

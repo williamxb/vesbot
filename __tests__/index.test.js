@@ -23,6 +23,7 @@ describe('index', () => {
 			client,
 			commandName: 'reg',
 			user: { id: 'user' },
+			options: { getString: () => 'AB12CDE' },
 			isChatInputCommand: () => true,
 			deferReply: expired,
 			reply: expired,

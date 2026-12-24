@@ -4,7 +4,7 @@ import { createTaxCost, RATES  } from '#helpers/formatting/createTaxCost.js';
  * @param {Number} co2 
  * @returns {Object} taxCost object to be used in tests
  */
-const getRate = (co2) => ({ taxCost: `£${RATES.POST_2001_BANDS.find(r => co2 <= r.co2).rate}` });
+const getRate = (co2) => ({ taxCost: `£${RATES.POST_2001_BANDS.find(r => co2 <= r.co2).rate} a year` });
 
 /**
  * @param {Number} co2 
@@ -12,7 +12,7 @@ const getRate = (co2) => ({ taxCost: `£${RATES.POST_2001_BANDS.find(r => co2 <=
  */
 const getRateCapped = (co2) => {
   const r = RATES.POST_2001_BANDS.find(r => co2 <= r.co2).rate;
-  return { taxCost: r > RATES.BAND_K_CAP ? RATES.BAND_K_CAP_TEXT : `£${r}` };
+  return { taxCost: r > RATES.BAND_K_CAP ? RATES.BAND_K_CAP_TEXT : `£${r} a year` };
 };
 
 describe('createTaxCost', () => {
@@ -219,6 +219,16 @@ describe('createTaxCost', () => {
       };
       const result = createTaxCost(ves, mot);
       expect(result).toStrictEqual({ taxCost: RATES.POST_2017_FLAT_ECS });
+    });
+
+    test('should use the higher luxury tax threshold for new EVs', () => {
+      const ves = { fuelType: 'ELECTRICITY', co2Emissions: 0, monthOfFirstRegistration: '2025-04' };
+      expect(createTaxCost(ves)).toStrictEqual({ taxCost: RATES.POST_2017_FLAT_ECS_EV });
+    });
+
+    test('should not show luxury tax for EVs registered before April 2025', () => {
+      const ves = { fuelType: 'ELECTRICITY', co2Emissions: 0, monthOfFirstRegistration: '2025-03' };
+      expect(createTaxCost(ves)).toStrictEqual({ taxCost: RATES.POST_2017_FLAT });
     });
   });
 

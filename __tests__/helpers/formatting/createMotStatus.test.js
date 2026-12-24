@@ -12,34 +12,22 @@ describe('createMotStatus', () => {
     test('should handle missing input', () => {
       const ves = {};
       const result = createMotStatus(ves);
-      expect(result).toStrictEqual({
-        motStatus: 'Could not determine expiry',
-        motTitle: '❔ MOT Status Unknown',
-      });
+      expect(result).toStrictEqual({ motStatus: '❔ **MOT** status unknown' });
     });
 
     test('should handle undefined ves input', () => {
       const result = createMotStatus(undefined);
-      expect(result).toStrictEqual({
-        motStatus: 'Could not determine expiry',
-        motTitle: '❔ MOT Status Unknown',
-      });
+      expect(result).toStrictEqual({ motStatus: '❔ **MOT** status unknown' });
     });
 
     test('should handle null ves input', () => {
       const result = createMotStatus(null);
-      expect(result).toStrictEqual({
-        motStatus: 'Could not determine expiry',
-        motTitle: '❔ MOT Status Unknown',
-      });
+      expect(result).toStrictEqual({ motStatus: '❔ **MOT** status unknown' });
     });
 
     test('should handle undefined ves with mot input', () => {
       const result = createMotStatus(undefined, { registrationDate: '2023-01-01' });
-      expect(result).toStrictEqual({
-        motStatus: 'Could not determine expiry',
-        motTitle: '❔ MOT Status Unknown',
-      });
+      expect(result).toStrictEqual({ motStatus: '❔ **MOT** status unknown' });
     });
 
     test('should handle missing motStatus', () => {
@@ -61,10 +49,7 @@ describe('createMotStatus', () => {
         monthOfFirstRegistration: '2013-03',
       };
       const result = createMotStatus(ves);
-      expect(result).toStrictEqual({
-        motStatus: 'Expires in 2 months',
-        motTitle: '❔ MOT Status Unknown',
-      });
+      expect(result).toStrictEqual({ motStatus: '❔ **MOT** status unknown' });
     });
 
     test('should handle missing motExpiryDate', () => {
@@ -86,10 +71,7 @@ describe('createMotStatus', () => {
         monthOfFirstRegistration: '2013-03',
       };
       const result = createMotStatus(ves);
-      expect(result).toStrictEqual({
-        motStatus: 'Could not determine expiry',
-        motTitle: '✅ MOT Valid'
-      });
+      expect(result).toStrictEqual({ motStatus: '✅ **MOT** valid, expiry unknown' });
     });
   });
 
@@ -112,10 +94,7 @@ describe('createMotStatus', () => {
       monthOfFirstRegistration: '2013-03',
     };
     const result = createMotStatus(ves);
-    expect(result).toStrictEqual({
-      motStatus: 'Expires in 2 months',
-      motTitle: '✅ MOT Valid',
-    });
+    expect(result).toStrictEqual({ motStatus: '✅ **MOT** until <t:1766750400:D>' });
   });
 
   test('should handle vehicles MOT expiring today', () => {
@@ -137,10 +116,7 @@ describe('createMotStatus', () => {
       monthOfFirstRegistration: '2013-03',
     };
     const result = createMotStatus(ves);
-    expect(result).toStrictEqual({
-      motStatus: 'Expires today',
-      motTitle: '✅ MOT Valid',
-    });
+    expect(result).toStrictEqual({ motStatus: '✅ **MOT** expires today' });
   });
 
   test('should handle vehicles with expired MOT', () => {
@@ -162,10 +138,17 @@ describe('createMotStatus', () => {
       monthOfFirstRegistration: '2014-09',
     };
     const result = createMotStatus(ves);
-    expect(result).toStrictEqual({
-      motStatus: 'Expired 11 months ago',
-      motTitle: '❌ MOT Expired',
-    });
+    expect(result).toStrictEqual({ motStatus: '❌ **MOT** expired <t:1732363200:R>' });
+  });
+
+  test('should give the first MOT date of a new car', () => {
+    const ves = { motStatus: 'No details held by DVLA', typeApproval: 'M1', monthOfFirstRegistration: '2025-09' };
+    expect(createMotStatus(ves)).toStrictEqual({ motStatus: '✅ **MOT** not needed until <t:1851422400:D>' });
+  });
+
+  test('should add relative time in the last 30 days', () => {
+    const ves = { motStatus: 'Valid', motExpiryDate: '2025-10-27' };
+    expect(createMotStatus(ves).motStatus).toBe('✅ **MOT** until <t:1761566400:D> (<t:1761566400:R>)');
   });
 
   afterEach(() => {

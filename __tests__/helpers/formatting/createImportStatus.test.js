@@ -19,11 +19,10 @@ describe('createImportStatus', () => {
 			monthOfFirstDvlaRegistration: '2025-10',
 		};
 		const result = createImportStatus(vehicle);
-		expect(result).toStrictEqual({ isImported: `**Imported vehicle**\n` });
-		expect(result.isImported).toBe('**Imported vehicle**\n');
+		expect(result).toStrictEqual({ importWarning: '**⚠️ Imported vehicle**\nFirst registered in the UK in 2025' });
 	});
 
-	test('should return empty for a domestic vehicle', () => {
+	test('should return no warning for a domestic vehicle', () => {
 		const vehicle = {
 			taxStatus: 'Taxed',
 			taxDueDate: '2026-08-01',
@@ -43,14 +42,12 @@ describe('createImportStatus', () => {
 			monthOfFirstRegistration: '2012-04',
 		};
 		const result = createImportStatus(vehicle);
-		expect(result).toStrictEqual({ isImported: `` });
-		expect(result.isImported).toBe('');
+		expect(result).toStrictEqual({ importWarning: null });
 	});
 
-	test('should return empty if input is empty', () => {
+	test('should return no warning if input is empty', () => {
 		const vehicle = {};
 		const result = createImportStatus(vehicle);
-		expect(result).toStrictEqual({ isImported: `` });
-		expect(result.isImported).toBe('');
+		expect(result).toStrictEqual({ importWarning: null });
 	});
 });
