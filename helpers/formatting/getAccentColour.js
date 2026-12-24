@@ -1,10 +1,10 @@
+import { createMotStatus } from '#helpers/formatting/createMotStatus.js';
 import { daysUntil } from '#helpers/formatting/discordDate.js';
 
 const GREEN = 0x4caf50;
 const AMBER = 0xffb300;
 const RED = 0xe53935;
 
-const FIRST_MOT_YEARS = 3;
 const SOON_DAYS = 30;
 
 /**
@@ -14,24 +14,17 @@ const SOON_DAYS = 30;
  * @returns {number} colour
  */
 function getAccentColour({ ves, mot }, { hasWarnings, latestTestFailed }) {
-	const daysLeft = [daysUntil(ves?.taxDueDate)];
+	const { motStatus } = createMotStatus(ves, mot);
+	const taxDaysLeft = daysUntil(ves?.taxDueDate);
 
-	if (ves?.motExpiryDate) {
-		daysLeft.push(daysUntil(ves.motExpiryDate));
-	} else if (ves?.motStatus === 'No details held by DVLA') {
-		const firstRegistrationDate = mot?.registrationDate || ves.monthOfFirstRegistration;
-		if (firstRegistrationDate) {
-			const firstMotDue = new Date(firstRegistrationDate);
-			firstMotDue.setFullYear(firstMotDue.getFullYear() + FIRST_MOT_YEARS);
-			daysLeft.push(daysUntil(firstMotDue));
-		}
-	}
+	const isTaxExpired = ves?.taxStatus === 'Not Taxed for on Road Use' || (taxDaysLeft !== null && taxDaysLeft < 0);
+	if (latestTestFailed || isTaxExpired || motStatus.startsWith('❌')) return RED;
 
-	const isInvalid = ves?.taxStatus === 'Not Taxed for on Road Use' || ves?.motStatus === 'Not valid';
-	if (latestTestFailed || isInvalid || daysLeft.some((days) => days !== null && days < 0)) return RED;
-
-	const isExpiring = daysLeft.some((days) => days !== null && days <= SOON_DAYS);
-	return hasWarnings || ves?.taxStatus === 'SORN' || isExpiring ? AMBER : GREEN;
+	// The MOT status only has a relative time (:R>) when the date is close
+	const isMotSoon = motStatus.startsWith('✅ ') && /:R>|today/.test(motStatus);
+	const isExpiring = isMotSoon || (taxDaysLeft !== null && taxDaysLeft <= SOON_DAYS);
+	const isUncertain = ves?.taxStatus === 'SORN' || motStatus.startsWith('⚠️');
+	return hasWarnings || isUncertain || isExpiring ? AMBER : GREEN;
 }
 
 export { AMBER, GREEN, getAccentColour, RED };

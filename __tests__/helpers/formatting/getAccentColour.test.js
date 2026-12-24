@@ -8,26 +8,39 @@ const threeYearsBefore = (days) => {
 };
 const noWarnings = { hasWarnings: false, latestTestFailed: false };
 const newCar = (days) => ({
-	ves: { motStatus: 'No details held by DVLA' },
+	ves: { motStatus: 'No details held by DVLA', typeApproval: 'M1' },
 	mot: { registrationDate: threeYearsBefore(days) },
 });
 
 describe('getAccentColour', () => {
 	test.each([
 		['nothing known', {}, GREEN],
-		['tax and MOT valid for months', { ves: { taxDueDate: inDays(90), motExpiryDate: inDays(90) } }, GREEN],
-		['tax due soon', { ves: { taxDueDate: inDays(10), motExpiryDate: inDays(90) } }, AMBER],
+		[
+			'tax and MOT valid for months',
+			{ ves: { taxDueDate: inDays(90), motStatus: 'Valid', motExpiryDate: inDays(90) } },
+			GREEN,
+		],
+		['tax due soon', { ves: { taxDueDate: inDays(10), motStatus: 'Valid', motExpiryDate: inDays(90) } }, AMBER],
 		['tax expiring today', { ves: { taxDueDate: inDays(0) } }, AMBER],
-		['MOT expiring today', { ves: { motExpiryDate: inDays(0) } }, AMBER],
+		['MOT expiring today', { ves: { motStatus: 'Valid', motExpiryDate: inDays(0) } }, AMBER],
 		['tax expired', { ves: { taxDueDate: inDays(-1) } }, RED],
-		['MOT expired', { ves: { motExpiryDate: inDays(-1) } }, RED],
+		['MOT expired', { ves: { motStatus: 'Not valid', motExpiryDate: inDays(-1) } }, RED],
 		['MOT not valid', { ves: { motStatus: 'Not valid' } }, RED],
 		['untaxed', { ves: { taxStatus: 'Not Taxed for on Road Use' } }, RED],
 		['SORN', { ves: { taxStatus: 'SORN' } }, AMBER],
 		['invalid date', { ves: { taxDueDate: 'unknown' } }, GREEN],
 		['first MOT due in months', newCar(90), GREEN],
 		['first MOT due soon', newCar(10), AMBER],
-		['first MOT overdue', newCar(-10), RED],
+		['first MOT overdue', newCar(-10), AMBER],
+		[
+			'newer MOT than DVLA has',
+			{
+				ves: { motStatus: 'Not valid', motExpiryDate: inDays(-900) },
+				mot: { motTests: [{ testResult: 'PASSED', expiryDate: inDays(90) }] },
+			},
+			GREEN,
+		],
+		['old car without an MOT', { ves: { motStatus: 'Not valid', monthOfFirstRegistration: '1975-05' } }, GREEN],
 	])('should handle %s', (_, data, colour) => {
 		expect(getAccentColour(data, noWarnings)).toBe(colour);
 	});

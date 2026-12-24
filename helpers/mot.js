@@ -33,6 +33,7 @@ const SEVERITIES = [
 	{ types: ['PRS'], heading: '🔧 Fixed on the day', one: 'fixed on the day', many: 'fixed on the day' },
 	{ types: ['MINOR'], heading: '⚠️ Minor', one: 'minor', many: 'minor' },
 	{ types: ['ADVISORY', 'USER ENTERED'], heading: '⚠️ Advisory', one: 'advisory', many: 'advisories' },
+	{ types: ['NON SPECIFIC', 'SYSTEM GENERATED'], heading: '❔ Other', one: 'other', many: 'other' },
 ];
 
 const REFERENCE = /\s*\(\d+\.[\dA-Za-z.]*(?:\s*\(\w+\))*\)\s*$/;

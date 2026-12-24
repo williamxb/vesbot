@@ -24,11 +24,29 @@ describe('createTaxCost', () => {
 		expect(result).toStrictEqual({ taxCost: 'Unknown' });
 	});
 
-	test('should return Cannot calculate if typeApproval is not M1', () => {
-		const ves = { typeApproval: 'L1e' };
-		const mot = {};
-		const result = createTaxCost(ves, mot);
-		expect(result).toStrictEqual({ taxCost: 'Cannot calculate' });
+	test.each([
+		[{ typeApproval: 'L3e' }, "can't calculate motorbike rates"],
+		[{ wheelplan: '2 WHEEL', engineCapacity: 498 }, "can't calculate motorbike rates"],
+		[{ typeApproval: 'N1', revenueWeight: 3500 }, "can't calculate van rates"],
+		[{ typeApproval: 'N3' }, "can't calculate HGV rates"],
+		[{ wheelplan: '3 AXLE + 3 AXLE ARTIC', revenueWeight: 44000 }, "can't calculate HGV rates"],
+		[{ wheelplan: '2 AXLE RIGID BODY', revenueWeight: 7500 }, "can't calculate HGV rates"],
+		[{ typeApproval: 'M3', revenueWeight: 18000 }, "can't calculate bus rates"],
+		[{ typeApproval: 'O4' }, 'Cannot calculate'],
+		[{ wheelplan: 'NON STANDARD' }, 'Cannot calculate'],
+	])('should not use car rates for %j', (ves, taxCost) => {
+		expect(createTaxCost({ ...ves, monthOfFirstRegistration: '1994-05' })).toStrictEqual({ taxCost });
+	});
+
+	test('should not use car rates for vehicles with commercial tests', () => {
+		const ves = { wheelplan: '2 AXLE RIGID BODY', engineCapacity: 5100, monthOfFirstRegistration: '2016-07' };
+		const taxCost = "can't calculate commercial vehicle rates";
+		expect(createTaxCost(ves, { motTests: [{ dataSource: 'CVS' }] })).toStrictEqual({ taxCost });
+	});
+
+	test('should use car rates for older cars without typeApproval', () => {
+		const ves = { wheelplan: '2 AXLE RIGID BODY', engineCapacity: 1300, monthOfFirstRegistration: '1994-05' };
+		expect(createTaxCost(ves)).toStrictEqual({ taxCost: RATES.PRE_2001_SMALL_ENGINE });
 	});
 
 	test('should return unknown if date of registration is unavailable', () => {
@@ -471,6 +489,16 @@ describe('tax rules by date and fuel', () => {
 			RATES.PRE_2001_LARGE_ENGINE,
 		],
 		['sixth year', { fuelType: 'PETROL', monthOfFirstRegistration: '2021-07' }, RATES.POST_2017_FLAT_ECS],
+		[
+			'a known supplement end date',
+			{ fuelType: 'PETROL', monthOfFirstRegistration: '2022-07', artEndDate: '2028-06-30' },
+			'£640 a year until <t:1845979200:D>, then £200',
+		],
+		[
+			'a supplement that has ended',
+			{ fuelType: 'PETROL', monthOfFirstRegistration: '2021-01', artEndDate: '2026-12-23' },
+			RATES.POST_2017_FLAT,
+		],
 		['seventh year', { fuelType: 'PETROL', monthOfFirstRegistration: '2020-11' }, RATES.POST_2017_FLAT],
 		[
 			'built in 1985',

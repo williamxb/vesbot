@@ -1,5 +1,8 @@
 import { add, isBefore, startOfDay } from 'date-fns';
+import { daysUntil, discordDate } from '#helpers/formatting/discordDate.js';
+import { getVehicleType } from '#helpers/formatting/getVehicleType.js';
 import { parseRegistrationDate } from '#helpers/formatting/parseRegistrationDate.js';
+import { isHistoric } from '#helpers/formatting/vehicleAge.js';
 
 /**
  * VED rates for calculating vehicle tax cost
@@ -53,27 +56,15 @@ function getVedRate(co2Emissions) {
 }
 
 /**
- * Check if a car is old enough for the historic tax class, which costs nothing but has to be applied for.
- * It moves on every 1 April, to cars built before 1 January 40 years earlier.
- * @param {number} buildYear year the car was built
- * @returns {boolean} true if it qualifies
- */
-function isHistoric(buildYear) {
-	const now = new Date();
-	const taxYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-	return buildYear < taxYear - 40;
-}
-
-/**
  * Create vehicle tax cost
  * @param {Object} ves data from DVLA VES API
  * @param {Object} mot data from DVSA MOT API
  * @returns {Object} calculated tax cost
  */
 function createTaxCost(ves, mot) {
-	if (ves?.typeApproval && ves.typeApproval !== 'M1') {
-		return { taxCost: 'Cannot calculate' };
-	}
+	const vehicleType = getVehicleType(ves, mot);
+	if (vehicleType === 'other') return { taxCost: 'Cannot calculate' };
+	if (vehicleType !== 'car') return { taxCost: `can't calculate ${vehicleType} rates` };
 
 	const registrationDate = parseRegistrationDate(mot, ves);
 
@@ -94,7 +85,15 @@ function createTaxCost(ves, mot) {
 		// EVs registered before the cutoff never pay it
 		const isExempt = isElectric && isBefore(registrationDate, DATES.CUTOFF_EV_ECS);
 
-		if (!hasVedECS || isExempt) return { taxCost: RATES.POST_2017_FLAT };
+		if (isExempt) return { taxCost: RATES.POST_2017_FLAT };
+
+		// DVLA sends this for some cars, so without it the supplement still can't be ruled out
+		const daysLeft = daysUntil(ves?.artEndDate);
+		if (daysLeft !== null) {
+			if (daysLeft < 0) return { taxCost: RATES.POST_2017_FLAT };
+			return { taxCost: `£640 a year until ${discordDate(ves.artEndDate)}, then £200` };
+		}
+		if (!hasVedECS) return { taxCost: RATES.POST_2017_FLAT };
 		return { taxCost: isElectric ? RATES.POST_2017_FLAT_ECS_EV : RATES.POST_2017_FLAT_ECS };
 	}
 

@@ -23,6 +23,7 @@ describe('mot', () => {
 	test('should count defects by severity', () => {
 		const defects = ['ADVISORY', 'MAJOR', 'DANGEROUS', 'ADVISORY', 'PRS', 'MINOR'].map((type) => defect(type, ''));
 		expect(countDefects({ defects })).toBe('1 dangerous, 1 major, 1 fixed on the day, 1 minor, 2 advisories');
+		expect(countDefects({ defects: [{ type: 'NON SPECIFIC' }, { type: 'SYSTEM GENERATED' }] })).toBe('2 other');
 		expect(countDefects({})).toBe('');
 	});
 

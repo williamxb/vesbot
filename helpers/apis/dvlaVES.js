@@ -10,6 +10,7 @@ async function fetchVES(registration) {
 	const url = `https://driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles`;
 	const headers = {
 		accept: 'application/json',
+		'content-type': 'application/json',
 		'x-api-key': config.apis.ves.key,
 	};
 	const body = { registrationNumber: registration };

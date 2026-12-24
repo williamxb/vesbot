@@ -38,12 +38,14 @@ const FAILED_API_LABELS = { ves: 'tax and MOT status', mot: 'MOT history and mil
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * Format a registration with a space where current-style plates have one
+ * Format a registration with a space where current, prefix, suffix and Northern Irish plates have one
  * @param {string} registration sanitised registration
  * @returns {string} registration for display
  */
 function formatRegistration(registration) {
-	return registration.replace(/^([A-Z]{2}\d{2})([A-Z]{3})$/, '$1 $2');
+	return registration
+		.replace(/^([A-Z]{2}\d{2}|[A-Z]\d{1,3})([A-Z]{3})$/, '$1 $2')
+		.replace(/^([A-Z]{1,3})(\d{1,4}|\d{1,3}[A-Z])$/, '$1 $2');
 }
 
 /**
@@ -158,8 +160,15 @@ function createMotWarning(test) {
 function createReadingList(readings) {
 	const lines = readings
 		.slice(0, MAX_LISTED_READINGS)
-		.map(({ date, text, failed, dropped }) =>
-			[`- ${formatShortDate(date)}`, text, failed && '❌ Failed test', dropped && '⚠️ Mileage dropped']
+		.map(({ date, recordedText, failed, dropped, odd, likelyUnit }) =>
+			[
+				`- ${formatShortDate(date)}`,
+				recordedText,
+				likelyUnit && `probably ${likelyUnit}`,
+				failed && '❌ Failed test',
+				dropped && '⚠️ Mileage dropped',
+				odd && '⚠️ Probably a typing error',
+			]
 				.filter(Boolean)
 				.join(' · '),
 		);
@@ -176,11 +185,13 @@ function createReadingList(readings) {
 function createVehicleCard(vehicle) {
 	const tests = sortTests(vehicle.motTests);
 	const motWarning = createMotWarning(tests[0]);
-	const otherWarnings = [vehicle.mileageWarning, vehicle.importWarning].filter(Boolean);
+	const otherWarnings = [vehicle.exportWarning, vehicle.mileageWarning, vehicle.importWarning].filter(Boolean);
 
 	const pages = ['overview'];
 	if (tests.length > 0) pages.push('mot');
 	if (vehicle.lastMileage) pages.push('mileage');
+
+	const milesText = vehicle.lastMileageInMiles ? ` (${vehicle.lastMileageInMiles})` : '';
 
 	const addText = (container, lines) => {
 		const content = lines.filter(Boolean).join('\n');
@@ -219,8 +230,9 @@ function createVehicleCard(vehicle) {
 		]);
 		addText(container, [
 			vehicle.lastMileage &&
-				`**Last mileage** ${vehicle.lastMileage}${vehicle.averageMileage ? ` · ${vehicle.averageMileage}` : ''}`,
+				`**Last mileage** ${vehicle.lastMileage}${milesText}${vehicle.averageMileage ? ` · ${vehicle.averageMileage}` : ''}`,
 			vehicle.lastV5 && `**Last V5C** ${vehicle.lastV5}`,
+			vehicle.otherPlate && `**DVSA lists it as** ${formatRegistration(vehicle.otherPlate)}`,
 			vehicle.vin && `**VIN** \`${vehicle.vin}\``,
 			missing.length > 0 && `-# Couldn't load: ${missing.join(', ')}`,
 		]);
@@ -248,9 +260,10 @@ function createVehicleCard(vehicle) {
 
 	const addMileage = (container, chartUrl) => {
 		addText(container, [
-			`**${vehicle.lastMileage}** at the last test, ${discordDate(vehicle.lastMileageDate, 'R')}`,
+			`**${vehicle.lastMileage}**${milesText} at the last test, ${discordDate(vehicle.lastMileageDate, 'R')}`,
 			vehicle.averageMileage && capitalise(vehicle.averageMileage),
 			vehicle.mileageWarning,
+			vehicle.mileageNote,
 		]);
 		if (chartUrl) {
 			container.addMediaGalleryComponents((gallery) =>

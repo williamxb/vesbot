@@ -45,6 +45,11 @@ describe('createImportStatus', () => {
 		expect(result).toStrictEqual({ importWarning: null });
 	});
 
+	test('should return no warning if the first registration was in the UK', () => {
+		const vehicle = { monthOfFirstRegistration: '2019-03', monthOfFirstDvlaRegistration: '2019-03' };
+		expect(createImportStatus(vehicle)).toStrictEqual({ importWarning: null });
+	});
+
 	test('should return no warning if input is empty', () => {
 		const vehicle = {};
 		const result = createImportStatus(vehicle);

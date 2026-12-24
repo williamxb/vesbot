@@ -37,3 +37,9 @@ test.each([
 	respond(body);
 	await expect(fetchApi('AB12CDE')).rejects.toThrow('No data found');
 });
+
+test('fetchVES should send JSON', async () => {
+	respond({});
+	await fetchVES('AB12CDE');
+	expect(global.fetch.mock.lastCall[1].headers['content-type']).toBe('application/json');
+});
