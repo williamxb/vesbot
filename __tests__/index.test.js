@@ -59,6 +59,32 @@ describe('index', () => {
 		expect(JSON.stringify(payload)).not.toContain('secret detail');
 	});
 
+	describe('when connected', () => {
+		const [onReady] = client.listeners(Events.ClientReady);
+		const connect = (set) => onReady({ user: { tag: 'vesbot#1' }, application: { commands: { set } } });
+
+		beforeEach(() => jest.useFakeTimers());
+		afterEach(() => {
+			jest.clearAllTimers();
+			jest.useRealTimers();
+		});
+
+		test('should register its commands with Discord', async () => {
+			client.commands.delete('broken');
+			const set = jest.fn(async (commands) => new Map(commands.map((command) => [command.name, command])));
+			await connect(set);
+			expect(set).toHaveBeenCalledTimes(1);
+			expect(set.mock.lastCall[0]).toEqual([client.commands.get('reg').data.toJSON()]);
+			expect(logger.error).not.toHaveBeenCalled();
+		});
+
+		test('should keep running when registering fails', async () => {
+			const set = jest.fn().mockRejectedValue(new Error('Discord is down'));
+			await expect(connect(set)).resolves.toBeUndefined();
+			expect(logger.error).toHaveBeenCalledWith('Failed to register commands', expect.any(Object));
+		});
+	});
+
 	test.each(['SIGTERM', 'SIGINT'])('should disconnect and exit on %s', async (signal) => {
 		const destroy = jest.spyOn(client, 'destroy').mockResolvedValue();
 		const exited = new Promise((resolve) => {

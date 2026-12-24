@@ -28,11 +28,11 @@ _Mock-up with a made-up vehicle._
  - (Optional) Docker for containerised deployment
 
 ## Configuration
-Copy `.env.example` to `.env` and fill in the values. Only the two Discord app values are required. Any data source without its variables is skipped, and its details are left out of the reply.
+Copy `.env.example` to `.env` and fill in the values. Only the Discord token is required. Any data source without its variables is skipped, and its details are left out of the reply.
 
 | Variables | Needed for |
 | --- | --- |
-| `DISCORD_APP_ID`, `DISCORD_APP_TOKEN` | **Required.** Running the bot |
+| `DISCORD_APP_TOKEN` | **Required.** Running the bot |
 | `VES_API_KEY` | Tax, MOT status, colour and V5C date, from the [DVLA Vehicle Enquiry Service API](https://developer-portal.driver-vehicle-licensing.api.gov.uk/apis/vehicle-enquiry-service/vehicle-enquiry-service-description.html) |
 | `MOT_CLIENT_ID`, `MOT_CLIENT_SECRET`, `MOT_API_KEY`, `MOT_CLIENT_SCOPE_URL`, `MOT_CLIENT_AUTHORITY` | MOT history and mileage, from the [DVSA MOT history API](https://documentation.history.mot.api.gov.uk/). DVSA [closed new registrations](https://documentation.history.mot.api.gov.uk/mot-history-api/register) as of December 2026 |
 | `VIN_URL`, `VIN_AUTH_URL`, `VIN_USERNAME`, `VIN_PASSWORD` | VIN lookup |
@@ -42,6 +42,7 @@ Copy `.env.example` to `.env` and fill in the values. Only the two Discord app v
 | `LOG_LEVEL` | How much is logged, such as `debug` or `warn` |
 
 ## Installation
+The bot registers `/reg` with Discord each time it starts. Use a separate Discord app for testing, as a test copy would otherwise overwrite the live bot's commands.
 
 ### Node.js
 ```bash
@@ -54,9 +55,6 @@ npm i
 
 # Create .env, then fill in the values
 cp .env.example .env
-
-# Register /reg with Discord (first run, and whenever the command changes)
-node deploy-commands.js
 
 # Start the bot
 node .
@@ -73,9 +71,6 @@ Docker:
 ```bash
 # Pull container
 docker pull ghcr.io/williamxb/vesbot:main
-
-# Register /reg with Discord (first run, and whenever the command changes)
-docker run --rm --env-file .env ghcr.io/williamxb/vesbot:main node deploy-commands.js
 
 # Run container
 docker run -d \
@@ -106,9 +101,6 @@ volumes:
 ```
 
 ```bash
-# Register /reg with Discord (first run, and whenever the command changes)
-docker compose run --rm vesbot node deploy-commands.js
-
 # Start the bot
 docker compose up -d
 ```
