@@ -89,7 +89,7 @@ function getLikelyMileage(readings) {
 
 /**
  * Create the chart of readings as they were recorded, with a second line where they are probably wrong.
- * Contains no functions, so it survives JSON.stringify.
+ * It has to survive JSON.stringify, so its one function is text, which createChartUrl turns into code.
  * @param {Array} readings readings sorted oldest to newest
  * @param {number} dropIndex index of the reading after a drop, or -1
  * @param {Object|null} start date the vehicle was new and its mileage then, if known
@@ -104,7 +104,7 @@ function createChartConfig(readings, dropIndex, start = null) {
 	const points = readings.map(toRecordedPoint);
 	const failed = readings.filter((reading) => reading.failed).map(toRecordedPoint);
 	const likely = getLikelyMileage(readings);
-	const line = { showLine: true, fill: false, lineTension: 0, borderWidth: 3 };
+	const line = { showLine: true, fill: false, lineTension: 0, borderWidth: 3, borderJoinStyle: 'round' };
 
 	// Earlier datasets are drawn on top
 	const datasets = [];
@@ -173,7 +173,12 @@ function createChartConfig(readings, dropIndex, start = null) {
 				yAxes: [
 					{
 						gridLines,
-						ticks: { fontColor, beginAtZero: true, maxTicksLimit: 6 },
+						ticks: {
+							fontColor,
+							beginAtZero: true,
+							maxTicksLimit: 6,
+							callback: "(value) => value.toLocaleString('en-GB')",
+						},
 						scaleLabel: { display: true, labelString: 'Miles', fontColor },
 					},
 				],
@@ -192,7 +197,7 @@ function createChartConfig(readings, dropIndex, start = null) {
  * Create mileage summary
  * @param {Array} motTests motTests from MOT API
  * @param {Date|null} dateNew date the vehicle was new, or null if unknown
- * @returns {Object} last reading, yearly average, warning, note about units and chart config, each null if unavailable, and readings from newest to oldest
+ * @returns {Object} last reading, the same in miles if it was in kilometres, yearly average, warning, note about units and chart config, each null if unavailable, and readings from newest to oldest
  */
 function createMileageStats(motTests, dateNew = null) {
 	const tests = (motTests || [])
@@ -216,6 +221,7 @@ function createMileageStats(motTests, dateNew = null) {
 	if (readings.length === 0) {
 		return {
 			lastMileage: null,
+			lastMileageInMiles: null,
 			lastMileageDate: null,
 			averageMileage: null,
 			mileageWarning: null,
@@ -266,6 +272,10 @@ function createMileageStats(motTests, dateNew = null) {
 
 	return {
 		lastMileage: newest.text,
+		// The average and the chart are in miles, so a reading in kilometres needs both
+		lastMileageInMiles: newest.text.endsWith('km')
+			? `about ${formatNumber(Number(newest.miles.toPrecision(3)))} mi`
+			: null,
 		lastMileageDate: newest.date,
 		averageMileage,
 		mileageWarning: warnings.join('\n\n') || null,

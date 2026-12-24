@@ -191,6 +191,8 @@ function createVehicleCard(vehicle) {
 	if (tests.length > 0) pages.push('mot');
 	if (vehicle.lastMileage) pages.push('mileage');
 
+	const milesText = vehicle.lastMileageInMiles ? ` (${vehicle.lastMileageInMiles})` : '';
+
 	const addText = (container, lines) => {
 		const content = lines.filter(Boolean).join('\n');
 		if (content)
@@ -228,7 +230,7 @@ function createVehicleCard(vehicle) {
 		]);
 		addText(container, [
 			vehicle.lastMileage &&
-				`**Last mileage** ${vehicle.lastMileage}${vehicle.averageMileage ? ` · ${vehicle.averageMileage}` : ''}`,
+				`**Last mileage** ${vehicle.lastMileage}${milesText}${vehicle.averageMileage ? ` · ${vehicle.averageMileage}` : ''}`,
 			vehicle.lastV5 && `**Last V5C** ${vehicle.lastV5}`,
 			vehicle.otherPlate && `**DVSA lists it as** ${formatRegistration(vehicle.otherPlate)}`,
 			vehicle.vin && `**VIN** \`${vehicle.vin}\``,
@@ -258,7 +260,7 @@ function createVehicleCard(vehicle) {
 
 	const addMileage = (container, chartUrl) => {
 		addText(container, [
-			`**${vehicle.lastMileage}** at the last test, ${discordDate(vehicle.lastMileageDate, 'R')}`,
+			`**${vehicle.lastMileage}**${milesText} at the last test, ${discordDate(vehicle.lastMileageDate, 'R')}`,
 			vehicle.averageMileage && capitalise(vehicle.averageMileage),
 			vehicle.mileageWarning,
 			vehicle.mileageNote,
