@@ -1,3 +1,5 @@
+import { requestTimeout } from '#helpers/requestTimeout.js';
+
 /**
  * Fetch vehicle data from AT API
  * @param {registration} registration Vehicle registration
@@ -13,7 +15,7 @@ async function fetchAT(registration) {
 		'Referrer-Policy': 'origin-when-cross-origin',
 	};
 	const body = `{"operationName":"VrmLookupQuery","variables":{"vrm":"${registration}"},"query":"query VrmLookupQuery($vrm: String!) {\\n  vehicle {\\n    vrmLookup(registration: $vrm) {\\n      make\\n      model\\n      derivativeShort\\n      derivativeId\\n      vehicleType\\n      scrapped\\n      stolen\\n      writeOffCategory\\n      }\\n  }\\n}\\n"}`;
-	const response = await fetch(url, { headers, method: 'POST', body });
+	const response = await fetch(url, { headers, method: 'POST', body, signal: requestTimeout() });
 
 	if (!response.ok) {
 		throw new Error(response.status);

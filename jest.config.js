@@ -1,7 +1,7 @@
 export default {
 	testEnvironment: 'node',
 	coverageDirectory: 'coverage',
-	collectCoverageFrom: ['commands/**/*.js', 'helpers/*.js'],
+	collectCoverageFrom: ['commands/**/*.js', 'helpers/**/*.js', 'index.js'],
 	moduleNameMapper: {
 		'^#helpers/(.*)$': '<rootDir>/helpers/$1',
 	},

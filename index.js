@@ -3,6 +3,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 // Require the necessary discord.js classes
 import { Client, Collection, Events, GatewayIntentBits } from 'discord.js';
+import { closeCache } from '#helpers/apis/fetchVehicleData.js';
+import { createErrorCard } from '#helpers/cards/errorCard.js';
 import config from '#helpers/config.js';
 import logger from '#helpers/logger.js';
 
@@ -59,17 +61,33 @@ client.on(Events.InteractionCreate, async (interaction) => {
 			command: interaction.commandName,
 			user: interaction.user.id,
 		});
-		if (interaction.replied || interaction.deferred) {
-			// await interaction.followUp({ content: "There was an error while executing this command!" });
-			await interaction.followUp({ content: error.toString() });
-		} else {
-			await interaction.reply({ content: error.toString() });
+		// The interaction may have expired, so reporting the error can fail too
+		try {
+			const errorCard = createErrorCard('Something went wrong', 'Try again in a few minutes.');
+			if (interaction.replied || interaction.deferred) {
+				// A deferred reply is public, so remove it to show the error privately
+				if (!interaction.replied) await interaction.deleteReply();
+				await interaction.followUp(errorCard);
+			} else {
+				await interaction.reply(errorCard);
+			}
+		} catch (replyError) {
+			logger.error('Failed to send error reply', {
+				error: replyError.stack,
+				command: interaction.commandName,
+				user: interaction.user.id,
+			});
 		}
 	}
 });
 
+// Without a listener, an 'error' event is thrown and ends the process
+client.on(Events.Error, (error) => {
+	logger.error('Discord client error', { error: error.stack });
+});
+
 // When the client is ready, run this code (only once).
-client.once(Events.ClientReady, (readyClient) => {
+client.once(Events.ClientReady, async (readyClient) => {
 	logger.info(`Ready! Logged in as ${readyClient.user.tag}`, { user: readyClient.user.tag });
 
 	// Log Discord Gateway Heartbeat every 10 minutes
@@ -78,7 +96,32 @@ client.once(Events.ClientReady, (readyClient) => {
 			logger.info('Discord Gateway Heartbeat', { gatewayPingMs: client.ws.ping });
 		}
 	}, 600000);
+
+	// Replaces the app's whole command list, so Discord always matches this version of the bot
+	try {
+		const registered = await readyClient.application.commands.set(
+			client.commands.map((command) => command.data.toJSON()),
+		);
+		logger.info(`Registered ${registered.size} commands`, { count: registered.size });
+	} catch (error) {
+		// Commands registered by an earlier start still work
+		logger.error('Failed to register commands', { error: error.stack });
+	}
 });
+
+// Docker stops the bot with SIGTERM, which Node ignores by default when it is the container's main process
+const shutdown = async (signal) => {
+	logger.info(`Received ${signal}, shutting down`);
+	try {
+		await client.destroy();
+		await closeCache();
+	} catch (error) {
+		logger.error('Error shutting down', { error: error.stack });
+	}
+	process.exit(0);
+};
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);
 
 // Log in to Discord with your client's token
 client.login(token);

@@ -1,11 +1,11 @@
-ARG NODE_VERSION=26.5
+ARG NODE_VERSION=26.15
 
 FROM node:${NODE_VERSION}-alpine
 
 # Use production node environment by default.
 ENV NODE_ENV=production
 
-WORKDIR /usr/
+WORKDIR /app
 
 RUN apk add --no-cache python3 make g++
 
@@ -16,6 +16,10 @@ RUN --mount=type=bind,source=package.json,target=package.json \
   --mount=type=bind,source=package-lock.json,target=package-lock.json \
   --mount=type=cache,target=/root/.npm \
   npm ci --omit=dev
+
+# Keep the cache outside the app folder, where the non-root user can write.
+RUN mkdir /data && chown node:node /data
+ENV CACHE_URI=sqlite:///data/cache.sqlite
 
 # Run the application as a non-root user.
 USER node

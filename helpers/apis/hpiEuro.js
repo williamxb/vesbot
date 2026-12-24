@@ -1,3 +1,5 @@
+import { requestTimeout } from '#helpers/requestTimeout.js';
+
 /**
  * Fetch Euro status from HPI
  * @param {string} registration Vehicle registration
@@ -12,7 +14,7 @@ async function fetchEuro(registration) {
 	};
 	const body = `vrm=${registration}`;
 
-	const response = await fetch(url, { headers, method: 'POST', body });
+	const response = await fetch(url, { headers, method: 'POST', body, signal: requestTimeout() });
 
 	if (!response.ok) {
 		throw new Error(response.status);

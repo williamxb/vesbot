@@ -2,7 +2,9 @@ name: Run tests
 permissions:
   contents: read
 
-on: push
+on:
+  push:
+  workflow_call:
 
 jobs:
   test:
@@ -11,10 +13,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: 'npm'
@@ -29,24 +31,12 @@ jobs:
         run: npm run test:ci
         continue-on-error: false
 
-      - name: Check test results
-        run: |
-          if [ "${{ needs.test.result }}" == "failure" ]; then
-            echo "❌ Tests failed"
-            exit 1
-          elif [ "${{ needs.test.result }}" == "cancelled" ]; then
-            echo "⚠️ Tests were cancelled"
-            exit 1
-          else
-            echo "✅ All tests passed"
-          fi
-
       - name: Generate coverage
         run: npm run test:coverage
         continue-on-error: true
 
       - name: Upload coverage
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ./coverage/lcov.info
           name: codecov-umbrella
@@ -55,13 +45,13 @@ jobs:
         continue-on-error: true
 
       - name: Upload Test Summary
-        uses: test-summary/action@v2
+        uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2.6
         with:
           paths: "coverage/junit.xml"
 
       - name: Archive results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
           path: coverage/junit.xml

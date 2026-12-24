@@ -5,4 +5,11 @@ services:
       context: .
     environment:
       NODE_ENV: production
+      CACHE_URI: ${CACHE_URI:-sqlite:///data/cache.sqlite}
     env_file: .env
+    volumes:
+      - vesbot-data:/data
+    restart: unless-stopped
+
+volumes:
+  vesbot-data:

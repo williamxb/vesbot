@@ -1,5 +1,5 @@
-import { getAccessToken  } from '#helpers/auth/msal.js';
 import config from '#helpers/config.js';
+import { requestTimeout } from '#helpers/requestTimeout.js';
 
 /**
  * Fetch vehicle details from DVLA VES API
@@ -18,6 +18,7 @@ async function fetchVES(registration) {
 		headers,
 		method: 'POST',
 		body: JSON.stringify(body),
+		signal: requestTimeout(),
 	});
 
 	if (!response.ok) {
