@@ -160,11 +160,11 @@ function createMotWarning(test) {
 function createReadingList(readings) {
 	const lines = readings
 		.slice(0, MAX_LISTED_READINGS)
-		.map(({ date, text, failed, dropped, odd, isUnitCorrected }) =>
+		.map(({ date, recordedText, failed, dropped, odd, likelyUnit }) =>
 			[
 				`- ${formatShortDate(date)}`,
-				text,
-				isUnitCorrected && 'unit corrected',
+				recordedText,
+				likelyUnit && `probably ${likelyUnit}`,
 				failed && '❌ Failed test',
 				dropped && '⚠️ Mileage dropped',
 				odd && '⚠️ Probably a typing error',
@@ -260,6 +260,7 @@ function createVehicleCard(vehicle) {
 			`**${vehicle.lastMileage}** at the last test, ${discordDate(vehicle.lastMileageDate, 'R')}`,
 			vehicle.averageMileage && capitalise(vehicle.averageMileage),
 			vehicle.mileageWarning,
+			vehicle.mileageNote,
 		]);
 		if (chartUrl) {
 			container.addMediaGalleryComponents((gallery) =>
