@@ -71,6 +71,9 @@ function createVehicle(registration, data, failed) {
 		failedApis: failed.filter((api) => api !== 'mot' || data?.ves?.motStatus !== 'No details held by DVLA'),
 		taxCost: taxCost.startsWith('£') ? taxCost : null,
 		lezStatus: `${lezTitle.replace('LEZ', '**LEZ**')} ${lezResult ? `${lezResult.toLowerCase()} · ${lezStandard}` : lezStandard.toLowerCase()}`,
+		exportWarning: data?.ves?.markedForExport
+			? '**⚠️ Marked for export**\nDVLA has been told that it is leaving the UK'
+			: null,
 		...createImportStatus(data?.ves),
 		...createLastV5(data?.ves),
 		...createTaxStatus(data?.ves),

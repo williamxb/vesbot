@@ -175,6 +175,13 @@ describe('reg pages', () => {
 		expect(getText(interaction.editReply.mock.lastCall[0])).toContain(average);
 	});
 
+	test('should warn when a car is marked for export', async () => {
+		const ves = { ...vehicle.ves, typeApproval: 'M1', markedForExport: true };
+		fetchVehicleData.mockResolvedValue({ data: { ves }, failed: [] });
+		const { interaction } = await runCommand();
+		expect(getText(interaction.editReply.mock.lastCall[0])).toContain('**⚠️ Marked for export**');
+	});
+
 	test('should list recent readings when the chart is unavailable, then try the chart again', async () => {
 		const [failed, passed] = vehicle.mot.motTests;
 		const older = Array.from({ length: 10 }, (_, i) => ({

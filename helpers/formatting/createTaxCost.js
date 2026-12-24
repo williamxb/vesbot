@@ -1,4 +1,5 @@
 import { add, isBefore, startOfDay } from 'date-fns';
+import { daysUntil, discordDate } from '#helpers/formatting/discordDate.js';
 import { parseRegistrationDate } from '#helpers/formatting/parseRegistrationDate.js';
 
 /**
@@ -98,7 +99,15 @@ function createTaxCost(ves, mot) {
 		// EVs registered before the cutoff never pay it
 		const isExempt = isElectric && isBefore(registrationDate, DATES.CUTOFF_EV_ECS);
 
-		if (!hasVedECS || isExempt) return { taxCost: RATES.POST_2017_FLAT };
+		if (isExempt) return { taxCost: RATES.POST_2017_FLAT };
+
+		// DVLA sends this for some cars, so without it the supplement still can't be ruled out
+		const daysLeft = daysUntil(ves?.artEndDate);
+		if (daysLeft !== null) {
+			if (daysLeft < 0) return { taxCost: RATES.POST_2017_FLAT };
+			return { taxCost: `£640 a year until ${discordDate(ves.artEndDate)}, then £200` };
+		}
+		if (!hasVedECS) return { taxCost: RATES.POST_2017_FLAT };
 		return { taxCost: isElectric ? RATES.POST_2017_FLAT_ECS_EV : RATES.POST_2017_FLAT_ECS };
 	}
 

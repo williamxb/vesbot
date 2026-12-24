@@ -176,7 +176,7 @@ function createReadingList(readings) {
 function createVehicleCard(vehicle) {
 	const tests = sortTests(vehicle.motTests);
 	const motWarning = createMotWarning(tests[0]);
-	const otherWarnings = [vehicle.mileageWarning, vehicle.importWarning].filter(Boolean);
+	const otherWarnings = [vehicle.exportWarning, vehicle.mileageWarning, vehicle.importWarning].filter(Boolean);
 
 	const pages = ['overview'];
 	if (tests.length > 0) pages.push('mot');

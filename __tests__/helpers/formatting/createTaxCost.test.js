@@ -481,6 +481,16 @@ describe('tax rules by date and fuel', () => {
 			RATES.PRE_2001_LARGE_ENGINE,
 		],
 		['sixth year', { fuelType: 'PETROL', monthOfFirstRegistration: '2021-07' }, RATES.POST_2017_FLAT_ECS],
+		[
+			'a known supplement end date',
+			{ fuelType: 'PETROL', monthOfFirstRegistration: '2022-07', artEndDate: '2028-06-30' },
+			'£640 a year until <t:1845979200:D>, then £200',
+		],
+		[
+			'a supplement that has ended',
+			{ fuelType: 'PETROL', monthOfFirstRegistration: '2021-01', artEndDate: '2026-12-23' },
+			RATES.POST_2017_FLAT,
+		],
 		['seventh year', { fuelType: 'PETROL', monthOfFirstRegistration: '2020-11' }, RATES.POST_2017_FLAT],
 		[
 			'built in 1985',
