@@ -38,12 +38,14 @@ const FAILED_API_LABELS = { ves: 'tax and MOT status', mot: 'MOT history and mil
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * Format a registration with a space where current-style plates have one
+ * Format a registration with a space where current, prefix and suffix plates have one
  * @param {string} registration sanitised registration
  * @returns {string} registration for display
  */
 function formatRegistration(registration) {
-	return registration.replace(/^([A-Z]{2}\d{2})([A-Z]{3})$/, '$1 $2');
+	return registration.replace(/^([A-Z]{2}\d{2}|[A-Z]\d{1,3})([A-Z]{3})$|^([A-Z]{3})(\d{1,3}[A-Z])$/, (_, a, b, c, d) =>
+		a ? `${a} ${b}` : `${c} ${d}`,
+	);
 }
 
 /**

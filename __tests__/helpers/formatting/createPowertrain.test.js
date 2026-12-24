@@ -43,6 +43,11 @@ describe('createPowertrain', () => {
 		expect(createPowertrain({ mot })).toStrictEqual({ powertrain: '1.8L Hybrid Electric' });
 	});
 
+	test('prefers the fuel type from DVLA', () => {
+		const data = { ves: { engineCapacity: 9290, fuelType: 'DIESEL' }, mot: { fuelType: 'HEAVY OIL' } };
+		expect(createPowertrain(data)).toStrictEqual({ powertrain: '9.3L Diesel' });
+	});
+
 	test('correctly handles 1.0L', () => {
 		const data = {
 			ves: { typeApproval: 'M1', engineCapacity: 998, fuelType: 'PETROL' },

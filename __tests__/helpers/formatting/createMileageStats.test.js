@@ -75,6 +75,32 @@ describe('createMileageStats', () => {
 		]);
 	});
 
+	test('corrects a unit that was mistyped at one test', () => {
+		const result = createMileageStats([
+			reading('2021-10-01', '990000', 'KM'),
+			reading('2022-10-01', '1070000'),
+			reading('2023-10-01', '1140000', 'KM'),
+		]);
+		expect(result.mileageWarning).toBeNull();
+		expect(result.averageMileage).toBe('about 46,600 mi a year');
+		expect(result.mileageReadings[1].text).toBe('1,070,000 km');
+	});
+
+	test('keeps a different unit that fits, and warns if correcting it does not help', () => {
+		const fits = createMileageStats([
+			reading('2021-01-01', '100000', 'KM'),
+			reading('2022-01-01', '70000'),
+			reading('2023-01-01', '130000', 'KM'),
+		]);
+		expect(fits.mileageReadings[1].text).toBe('70,000 mi');
+		const drop = createMileageStats([
+			reading('2021-01-01', '100000', 'KM'),
+			reading('2022-01-01', '20000'),
+			reading('2023-01-01', '130000', 'KM'),
+		]);
+		expect(drop.mileageWarning).toContain('then 20,000 mi in 2022');
+	});
+
 	test('ignores small typing errors', () => {
 		const result = createMileageStats([reading('2022-01-01', '100000'), reading('2023-01-01', '99500')]);
 		expect(result.mileageWarning).toBeNull();

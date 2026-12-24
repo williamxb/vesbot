@@ -7,7 +7,7 @@ import { toTitleCase } from '#helpers/formatting/toTitleCase.js';
  */
 function createPowertrain(data) {
 	// check ves and mot for fuelType
-	const rawFuelType = data?.mot?.fuelType || data?.ves?.fuelType;
+	const rawFuelType = data?.ves?.fuelType || data?.mot?.fuelType;
 	if (!rawFuelType) return { powertrain: 'Unknown' };
 
 	// DVSA calls hybrids 'Hybrid Electric (Clean)'

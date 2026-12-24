@@ -162,6 +162,13 @@ describe('createMotStatus', () => {
 		expect(status(undefined)).toBe('❔ **MOT** status unknown');
 	});
 
+	test('should use the MOT history of an HGV, which DVLA has no details of', () => {
+		const ves = { motStatus: 'No details held by DVLA', typeApproval: 'N3' };
+		const mot = { motTests: [{ expiryDate: '2025-12-26' }] };
+		expect(createMotStatus(ves, mot)).toStrictEqual({ motStatus: '✅ **MOT** until <t:1766750400:D>' });
+		expect(createMotStatus(ves, {})).toStrictEqual({ motStatus: '⚠️ **MOT** no history held by DVLA' });
+	});
+
 	test('should add relative time in the last 30 days', () => {
 		const ves = { motStatus: 'Valid', motExpiryDate: '2025-10-27' };
 		expect(createMotStatus(ves).motStatus).toBe('✅ **MOT** until <t:1761566400:D> (<t:1761566400:R>)');

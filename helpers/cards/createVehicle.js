@@ -40,7 +40,8 @@ function describeColour(colour) {
  */
 function createVehicle(registration, data, failed) {
 	const make = data?.ves?.make || data?.mot?.make || data?.vin?.make || data?.hpi?.make || 'Unknown make';
-	const model = data?.hpi?.model || data?.mot?.model || data?.vin?.model || '';
+	const motModel = data?.mot?.model === 'UNKNOWN' ? null : data?.mot?.model;
+	const model = data?.hpi?.model || motModel || data?.vin?.model || '';
 	const trim = data?.hpi?.derivativeShort || data?.vin?.description;
 	const { year } = createVehicleYear(data);
 	const { powertrain } = createPowertrain(data);

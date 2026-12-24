@@ -15,6 +15,32 @@ function formatReading(test) {
 }
 
 /**
+ * Convert the odometer reading of an MOT test to miles
+ * @param {Object} test MOT test
+ * @returns {number} miles, or NaN if there is no reading
+ */
+function toMiles(test) {
+	const value = parseInt(test.odometerValue, 10);
+	return test.odometerUnit === 'KM' ? Math.round(value * KM_TO_MILES) : value;
+}
+
+/**
+ * Correct a unit that was mistyped at one test, which would look like a mileage drop.
+ * It is only changed if the tests before and after it both use the other unit, and the reading then fits between them.
+ * @param {Array} tests MOT tests with a reading, sorted oldest to newest
+ * @returns {Array} tests with corrected units
+ */
+function correctUnits(tests) {
+	return tests.map((test, i) => {
+		const [before, after] = [tests[i - 1], tests[i + 1]];
+		if (!before || !after || before.odometerUnit !== after.odometerUnit) return test;
+		const corrected = { ...test, odometerUnit: before.odometerUnit };
+		const fits = (reading) => toMiles(before) <= toMiles(reading) && toMiles(reading) <= toMiles(after);
+		return !fits(test) && fits(corrected) ? corrected : test;
+	});
+}
+
+/**
  * Find the first time the mileage fell by more than a small typing error
  * @param {Array} readings readings sorted oldest to newest
  * @returns {number} index of the lower reading, or -1
@@ -110,18 +136,15 @@ function createChartConfig(readings, dropIndex, start = null) {
  * @returns {Object} last reading, yearly average, drop warning and chart config, each null if unavailable, and readings from newest to oldest
  */
 function createMileageStats(motTests, dateNew = null) {
-	const readings = (motTests || [])
-		.map((test) => {
-			const value = parseInt(test.odometerValue, 10);
-			return {
-				date: new Date(test.completedDate),
-				miles: test.odometerUnit === 'KM' ? Math.round(value * KM_TO_MILES) : value,
-				text: formatReading(test),
-				failed: test.testResult === 'FAILED',
-			};
-		})
-		.filter((reading) => reading.text !== null)
-		.sort((a, b) => a.date - b.date);
+	const tests = (motTests || [])
+		.filter((test) => formatReading(test) !== null)
+		.sort((a, b) => new Date(a.completedDate) - new Date(b.completedDate));
+	const readings = correctUnits(tests).map((test) => ({
+		date: new Date(test.completedDate),
+		miles: toMiles(test),
+		text: formatReading(test),
+		failed: test.testResult === 'FAILED',
+	}));
 
 	if (readings.length === 0) {
 		return {

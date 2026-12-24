@@ -162,3 +162,20 @@ test.each(['PETROL', 'DIESEL'])('should count Euro 7 %s as compliant', (fuelType
 	const vehicle = { ves: { fuelType }, euro: { euroStatus: 'EURO 7' } };
 	expect(createLEZCompliance(vehicle).lezTitle).toBe('✅ LEZ');
 });
+
+test('should use the Euro status from DVLA if there is no other', () => {
+	const ves = { fuelType: 'DIESEL', euroStatus: 'EURO6' };
+	const compliant = { lezTitle: '✅ LEZ', lezStatus: 'Euro 6 Diesel\nCompliant' };
+	expect(createLEZCompliance({ ves })).toStrictEqual(compliant);
+	expect(createLEZCompliance({ ves, euro: { euroStatus: 'None' } })).toStrictEqual(compliant);
+	expect(createLEZCompliance({ ves, euro: { euroStatus: 'EURO 5' } }).lezTitle).toBe('❌ LEZ');
+});
+
+test.each([
+	['2012-06', '❌ LEZ'],
+	['2013-06', '✅⚠️ LEZ'],
+	['2014-01', '✅ LEZ'],
+])('should use the HGV dates of Euro 6 for %s', (monthOfFirstRegistration, lezTitle) => {
+	const ves = { fuelType: 'DIESEL', typeApproval: 'N3', monthOfFirstRegistration };
+	expect(createLEZCompliance({ ves }).lezTitle).toBe(lezTitle);
+});

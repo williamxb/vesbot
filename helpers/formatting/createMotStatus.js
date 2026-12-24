@@ -21,7 +21,16 @@ function createMotStatus(ves, mot) {
 	const firstDue = discordDate(mot?.motTestDueDate);
 	const isFirstDue = firstDue && new Date(mot.motTestDueDate) > new Date();
 
+	// DVLA has no details of HGV tests, and can be unavailable, but the MOT history might have them
+	const [latestExpiry] = (mot?.motTests || [])
+		.map((test) => test.expiryDate)
+		.filter(Boolean)
+		.sort()
+		.reverse();
+	const historyStatus = describeMotExpiry(latestExpiry);
+
 	if (ves?.motStatus === 'No details held by DVLA') {
+		if (historyStatus) return { motStatus: historyStatus };
 		if (isFirstDue) return { motStatus: `✅ **MOT** not needed until ${firstDue}` };
 
 		const firstRegistrationDate = mot?.registrationDate || ves?.monthOfFirstRegistration;
@@ -39,14 +48,8 @@ function createMotStatus(ves, mot) {
 	}
 
 	if (!['Valid', 'Not valid'].includes(ves?.motStatus)) {
-		// DVLA can't tell, but the MOT history might
 		if (isFirstDue) return { motStatus: `✅ **MOT** not needed until ${firstDue}` };
-		const [latestExpiry] = (mot?.motTests || [])
-			.map((test) => test.expiryDate)
-			.filter(Boolean)
-			.sort()
-			.reverse();
-		return { motStatus: describeMotExpiry(latestExpiry) ?? '❔ **MOT** status unknown' };
+		return { motStatus: historyStatus ?? '❔ **MOT** status unknown' };
 	}
 
 	const expiry = describeExpiry(ves.motExpiryDate);
