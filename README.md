@@ -6,7 +6,6 @@
 A Discord bot for checking UK vehicle details; MOT history, tax status, spurious history, and more.
 
   - Make, model, and spec/description
-  - Vehicle status: Category write off, stolen, scrapped
   - Date of last V5C issue
   - Overview of MOT history
   - Tax and MOT status and expiry
