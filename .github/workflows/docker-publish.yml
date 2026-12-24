@@ -13,7 +13,14 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+    secrets: inherit
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read

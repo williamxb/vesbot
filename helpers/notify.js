@@ -1,6 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 import config from '#helpers/config.js';
 import logger from '#helpers/logger.js';
+import { requestTimeout } from '#helpers/requestTimeout.js';
 
 /**
  * Notification functionality - sends Discord webhook to predefined endpoint.
@@ -45,9 +46,14 @@ function notify(severity, message) {
 			content: null,
 			embeds: [embed],
 		}),
-	}).catch((error) => {
-		logger.error('Error sending notification', { error: error.stack });
-	});
+		signal: requestTimeout(),
+	})
+		.then((response) => {
+			if (!response.ok) logger.error('Notification was rejected', { status: response.status });
+		})
+		.catch((error) => {
+			logger.error('Error sending notification', { error: error.stack });
+		});
 }
 
 export { notify };

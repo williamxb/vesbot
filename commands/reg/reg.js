@@ -2,6 +2,7 @@ import { ApplicationIntegrationType, InteractionContextType, MessageFlags, Slash
 import { fetchVehicleData } from '#helpers/apis/fetchVehicleData.js';
 import { createErrorCard } from '#helpers/cards/errorCard.js';
 import { createVehicleCard, DEFECTS_ID, formatRegistration } from '#helpers/cards/vehicleCard.js';
+import { startCooldown } from '#helpers/cooldown.js';
 import { calculateColour } from '#helpers/formatting/calculateColour.js';
 import { createImportStatus } from '#helpers/formatting/createImportStatus.js';
 import { createLastV5 } from '#helpers/formatting/createLastV5.js';
@@ -61,6 +62,10 @@ export default {
 			return interaction.reply(
 				createErrorCard("That isn't a UK registration", "Try something like AB12 CDE. Spaces don't matter."),
 			);
+		}
+
+		if (!startCooldown(interaction.user.id)) {
+			return interaction.reply(createErrorCard('Slow down a little', 'You can look up one vehicle every 5 seconds.'));
 		}
 
 		// acknowledge interaction

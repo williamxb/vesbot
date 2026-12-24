@@ -15,6 +15,13 @@ if (config.cache.enabled) {
 	cache.on('error', err => logger.error('Cache connection error', { error: err.message }));
 }
 
+/**
+ * Close the cache database, if there is one
+ */
+async function closeCache() {
+	await cache?.disconnect();
+}
+
 async function timedFetch(apiName, fetchPromise, registration) {
 	const start = Date.now();
 	try {
@@ -76,12 +83,10 @@ async function fetchVehicleData(registration) {
 
 	const errorArray = Object.keys(failed);
 
-	if (errorArray.length !== 0) {
-		let errors = `**${registration}** \n`;
-		for (const [key, value] of Object.entries(failed)) {
-			errors += `**${key}**: ${value}\n`
-		}
+	// all APIs have failed, but DVLA or DVSA said that there is no such vehicle
+	const notFound = Object.keys(successful).length === 0 && [failed.ves, failed.mot].includes('Error: 404');
 
+	if (errorArray.length !== 0) {
 		// Log the explicit failures cleanly for Grafana
 		logger.warn(`One or more APIs failed to fetch data`, {
 			registration,
@@ -89,11 +94,16 @@ async function fetchVehicleData(registration) {
 			errorDetails: failed
 		});
 
-		notify('warning', errors)
+		// Having no data on a vehicle is a normal answer. The VIN API's wording for it is unknown, so go by DVLA and DVSA
+		const outages = Object.entries(failed).filter(
+			([api, error]) => !['Error: 404', 'Error: No data found'].includes(error) && !(notFound && api === 'vin'),
+		);
+		if (outages.length !== 0) {
+			notify('warning', `**${registration}** \n${outages.map(([api, error]) => `**${api}**: ${error}\n`).join('')}`);
+		}
 	}
 
-	// all APIs have failed - trigger error message, unless DVLA or DVSA said that there is no such vehicle
-	const notFound = [failed.ves, failed.mot].includes('Error: 404');
+	// all APIs have failed - trigger error message
 	if (Object.keys(successful).length === 0 && !notFound) {
 		throw new Error(`All APIs failed for vehicle ${registration}`);
 	}
@@ -101,4 +111,4 @@ async function fetchVehicleData(registration) {
 	return { data: successful, failed: errorArray };
 }
 
-export { fetchVehicleData };
+export { closeCache, fetchVehicleData };

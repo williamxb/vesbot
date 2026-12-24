@@ -1,5 +1,6 @@
 import { getAccessToken  } from '#helpers/auth/msal.js';
 import config from '#helpers/config.js';
+import { requestTimeout } from '#helpers/requestTimeout.js';
 
 /**
  * Fetch vehicle data from DVSA MOT API
@@ -15,7 +16,7 @@ async function fetchMOT(registration) {
 		'X-API-KEY': config.apis.mot.key,
 	};
 
-	const response = await fetch(url, { headers });
+	const response = await fetch(url, { headers, signal: requestTimeout() });
 
 	if (!response.ok) {
 		throw new Error(response.status);

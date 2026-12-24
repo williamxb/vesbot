@@ -58,6 +58,8 @@ docker pull ghcr.io/williamxb/vesbot:main
 docker run -d \
   --name vesbot \
   --env-file .env \
+  -v vesbot-data:/data \
+  --restart unless-stopped \
   ghcr.io/williamxb/vesbot:main
 ```
 
@@ -67,7 +69,15 @@ Docker Compose:
 
 services:
   vesbot:
-    image: ghcr.io/williamx/vesbot:main
+    image: ghcr.io/williamxb/vesbot:main
     container_name: vesbot
+    environment:
+      CACHE_URI: ${CACHE_URI:-sqlite:///data/cache.sqlite}
     env_file: .env
+    volumes:
+      - vesbot-data:/data
     restart: unless-stopped
+
+volumes:
+  vesbot-data:
+```

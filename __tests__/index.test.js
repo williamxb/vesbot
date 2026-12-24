@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { Client, Events } from 'discord.js';
+import { Client, Events, MessageFlags } from 'discord.js';
 
 const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 jest.unstable_mockModule('#helpers/logger.js', () => ({ default: logger }));
@@ -33,6 +33,42 @@ describe('index', () => {
 		await expect(onInteraction(interaction)).resolves.toBeUndefined();
 		expect(expired).toHaveBeenCalledTimes(2);
 		expect(logger.error).toHaveBeenLastCalledWith('Failed to send error reply', expect.any(Object));
+	});
+
+	test('should replace a public deferred reply with a private error that hides the details', async () => {
+		const interaction = {
+			client,
+			commandName: 'broken',
+			user: { id: 'user' },
+			deferred: true,
+			replied: false,
+			isChatInputCommand: () => true,
+			deleteReply: jest.fn(async () => {}),
+			followUp: jest.fn(async () => {}),
+		};
+		client.commands.set('broken', {
+			execute: async () => {
+				throw new Error('secret detail');
+			},
+		});
+		const [onInteraction] = client.listeners(Events.InteractionCreate);
+		await onInteraction(interaction);
+		const [payload] = interaction.followUp.mock.lastCall;
+		expect(interaction.deleteReply).toHaveBeenCalledTimes(1);
+		expect(payload.flags & MessageFlags.Ephemeral).toBeTruthy();
+		expect(JSON.stringify(payload)).not.toContain('secret detail');
+	});
+
+	test.each(['SIGTERM', 'SIGINT'])('should disconnect and exit on %s', async (signal) => {
+		const destroy = jest.spyOn(client, 'destroy').mockResolvedValue();
+		const exited = new Promise((resolve) => {
+			jest.spyOn(process, 'exit').mockImplementation(resolve);
+		});
+		// The bot's listener was added last
+		process.listeners(signal).at(-1)(signal);
+		expect(await exited).toBe(0);
+		expect(destroy).toHaveBeenCalledTimes(1);
+		jest.restoreAllMocks();
 	});
 
 	test('should log client errors instead of throwing', () => {
