@@ -27,9 +27,10 @@ function findDrop(readings) {
  * Create the chart of real readings. Contains no functions, so it survives JSON.stringify.
  * @param {Array} readings readings sorted oldest to newest
  * @param {number} dropIndex index of the reading after a drop, or -1
+ * @param {Object|null} start date the vehicle was new and its mileage then, if known
  * @returns {Object} Chart.js 2 config
  */
-function createChartConfig(readings, dropIndex) {
+function createChartConfig(readings, dropIndex, start = null) {
 	const toPoint = ({ date, miles }) => {
 		const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
 		return { x: Number((date.getUTCFullYear() + (date - yearStart) / MS_PER_YEAR).toFixed(2)), y: miles };
@@ -67,10 +68,21 @@ function createChartConfig(readings, dropIndex) {
 			pointRadius: 0,
 		});
 	}
+	if (start) {
+		// Dashed, as there are no readings to show how the mileage built up
+		datasets.push({
+			...line,
+			label: 'Before first MOT',
+			data: [toPoint(start), points[0]],
+			borderColor: '#9a9aa5',
+			borderDash: [6, 5],
+			pointRadius: 0,
+		});
+	}
 
 	const gridLines = { color: '#ffffff1a' };
 	const fontColor = '#ffffffcc';
-	const firstYear = Math.floor(points[0].x);
+	const firstYear = Math.floor(start ? toPoint(start).x : points[0].x);
 	const lastYear = Math.floor(points[points.length - 1].x) + 1;
 
 	return {
@@ -94,9 +106,10 @@ function createChartConfig(readings, dropIndex) {
 /**
  * Create mileage summary
  * @param {Array} motTests motTests from MOT API
+ * @param {Date|null} dateNew date the vehicle was new, or null if unknown
  * @returns {Object} last reading, yearly average, drop warning and chart config, each null if unavailable, and readings from newest to oldest
  */
-function createMileageStats(motTests) {
+function createMileageStats(motTests, dateNew = null) {
 	const readings = (motTests || [])
 		.map((test) => {
 			const value = parseInt(test.odometerValue, 10);
@@ -124,6 +137,8 @@ function createMileageStats(motTests) {
 	const oldest = readings[0];
 	const newest = readings[readings.length - 1];
 	const dropIndex = findDrop(readings);
+	// The first MOT is usually after 3 years, so without this those years would be missing
+	const start = dateNew && dateNew < oldest.date ? { date: dateNew, miles: 0 } : null;
 
 	let mileageWarning = null;
 	let averageMileage = null;
@@ -137,8 +152,9 @@ function createMileageStats(motTests) {
 			'It may be clocked, or a test entry may be wrong.';
 	} else {
 		// An average across a drop would be meaningless
-		const years = (newest.date - oldest.date) / MS_PER_YEAR;
-		const average = Math.round((newest.miles - oldest.miles) / years / 100) * 100;
+		const from = start ?? oldest;
+		const years = (newest.date - from.date) / MS_PER_YEAR;
+		const average = Math.round((newest.miles - from.miles) / years / 100) * 100;
 		if (years >= 0.9 && average > 0) averageMileage = `about ${formatNumber(average)} mi a year`;
 	}
 
@@ -147,7 +163,7 @@ function createMileageStats(motTests) {
 		lastMileageDate: newest.date,
 		averageMileage,
 		mileageWarning,
-		mileageChart: createChartConfig(readings, dropIndex),
+		mileageChart: createChartConfig(readings, dropIndex, start),
 		mileageReadings: readings
 			.map(({ date, text, failed }, i) => ({ date, text, failed, dropped: i === dropIndex }))
 			.reverse(),
