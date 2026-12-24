@@ -11,6 +11,7 @@ describe('createMileageStats', () => {
 	test('returns nothing without readings', () => {
 		const empty = {
 			lastMileage: null,
+			lastMileageInMiles: null,
 			lastMileageDate: null,
 			averageMileage: null,
 			mileageWarning: null,
@@ -30,6 +31,7 @@ describe('createMileageStats', () => {
 			reading('2024-01-01', '112000'),
 		]);
 		expect(result.lastMileage).toBe('127,000 mi');
+		expect(result.lastMileageInMiles).toBeNull();
 		expect(result.averageMileage).toBe('about 9,000 mi a year');
 		expect(result.mileageWarning).toBeNull();
 		expect(result.mileageChart.type).toBe('scatter');
@@ -84,6 +86,8 @@ describe('createMileageStats', () => {
 		]);
 		expect(result.mileageWarning).toBeNull();
 		expect(result.averageMileage).toBe('about 46,600 mi a year');
+		expect(result.lastMileage).toBe('1,140,000 km');
+		expect(result.lastMileageInMiles).toBe('about 708,000 mi');
 		expect(result.mileageReadings[1]).toMatchObject({ recordedText: '1,070,000 mi', likelyUnit: 'km' });
 		expect(result.mileageNote).toBe('The 2022 test says 1,070,000 mi, but km fits the tests around it.');
 		const [likely, recorded] = result.mileageChart.data.datasets;
