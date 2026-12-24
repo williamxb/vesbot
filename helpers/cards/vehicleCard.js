@@ -32,6 +32,7 @@ const DEFECTS_ID = 'defects';
 const MAX_LISTED_MOTS = 10;
 const MAX_DEFECT_TEXT = 2800;
 const MIN_DEFECT_TEXT = 100;
+const MAX_LISTED_READINGS = 10;
 const FAILED_API_LABELS = { ves: 'tax and MOT status', mot: 'MOT history and mileage', vin: 'VIN', hpi: 'trim level' };
 
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -150,6 +151,24 @@ function createMotWarning(test) {
 }
 
 /**
+ * List recent mileage readings, for when there is no chart
+ * @param {Array} readings readings sorted newest to oldest
+ * @returns {string} notice and list
+ */
+function createReadingList(readings) {
+	const lines = readings
+		.slice(0, MAX_LISTED_READINGS)
+		.map(({ date, text, failed, dropped }) =>
+			[`- ${formatShortDate(date)}`, text, failed && '❌ Failed test', dropped && '⚠️ Mileage dropped']
+				.filter(Boolean)
+				.join(' · '),
+		);
+	const older = readings.length - lines.length;
+	if (older > 0) lines.push(`-# ${older} older ${older === 1 ? 'reading' : 'readings'} not listed`);
+	return ['**Recent readings**', "-# The mileage chart isn't available right now", ...lines].join('\n');
+}
+
+/**
  * Create the pages of the vehicle card
  * @param {Object} vehicle formatted vehicle details
  * @returns {{ render: Function, hasWarnings: boolean, latestTestFailed: boolean }} function that renders a page, and what it warns about
@@ -237,6 +256,8 @@ function createVehicleCard(vehicle) {
 			container.addMediaGalleryComponents((gallery) =>
 				gallery.addItems((item) => item.setURL(chartUrl).setDescription('Line chart of the mileage at each MOT test')),
 			);
+		} else {
+			addText(container, [createReadingList(vehicle.mileageReadings)]);
 		}
 	};
 

@@ -27,7 +27,10 @@ function addControls({ message, interaction, card, vehicle }) {
 			// The chart can take longer than the 3 seconds Discord allows for a response
 			await i.deferUpdate();
 			chartRequest ??= createChartUrl(vehicle.mileageChart);
-			const nextView = { page, chartUrl: await chartRequest };
+			const chartUrl = await chartRequest;
+			// Try again the next time the page is opened
+			if (!chartUrl) chartRequest = null;
+			const nextView = { page, chartUrl };
 			// Another page was opened while the chart was loading
 			if (latestClick !== i) return;
 			await i.editReply(card.render(nextView));

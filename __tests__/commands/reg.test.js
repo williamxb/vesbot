@@ -165,6 +165,33 @@ describe('reg pages', () => {
 		expect(getChart(interaction.editReply.mock.lastCall[0])).toBe('https://chart.test/1');
 	});
 
+	test('should list recent readings when the chart is unavailable, then try the chart again', async () => {
+		const [failed, passed] = vehicle.mot.motTests;
+		const older = Array.from({ length: 10 }, (_, i) => ({
+			...passed,
+			completedDate: `${2022 - i}-12-01T10:00:00Z`,
+			odometerValue: String(i === 0 ? 95000 : 85000 - i * 5000),
+		}));
+		fetchVehicleData.mockResolvedValue({ data: { mot: { motTests: [failed, passed, ...older] } }, failed: [] });
+		const available = global.fetch;
+		global.fetch = jest.fn(async () => ({ ok: false, status: 503 }));
+		const { onCollect } = await runCommand();
+		const click = openMileage();
+		await onCollect(click);
+		const text = getText(click.editReply.mock.lastCall[0]);
+		expect(text).toContain("The mileage chart isn't available right now");
+		expect(text).toContain('- 3 Dec 2024 · 98,410 mi · ❌ Failed test\n');
+		expect(text).toContain('- 1 Dec 2023 · 91,200 mi · ⚠️ Mileage dropped\n');
+		expect(text.match(/^- /gm)).toHaveLength(10);
+		expect(text).toContain('-# 2 older readings not listed');
+
+		global.fetch = available;
+		const retry = openMileage();
+		await onCollect(retry);
+		expect(getChart(retry.editReply.mock.lastCall[0])).toBe('https://chart.test/1');
+		expect(getText(retry.editReply.mock.lastCall[0])).not.toContain('Recent readings');
+	});
+
 	test('should not replace a page that was opened while the chart was loading', async () => {
 		let respond;
 		global.fetch = jest.fn(() => new Promise((resolve) => (respond = resolve)));
