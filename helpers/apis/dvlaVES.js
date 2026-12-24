@@ -1,4 +1,3 @@
-import { getAccessToken  } from '#helpers/auth/msal.js';
 import config from '#helpers/config.js';
 
 /**

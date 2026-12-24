@@ -110,6 +110,10 @@ function createLEZCompliance(data) {
       else {
         return { lezTitle: "❌ LEZ", lezStatus: `Pre-Euro 6 ${fuelType}\nNon-compliant` }
       }
+
+    // other fuel types (e.g. gas bi-fuel, heavy oil) have no known cutoff dates
+    default:
+      return { lezTitle: "⚠️ LEZ", lezStatus: "Cannot determine" }
   }
 }
 

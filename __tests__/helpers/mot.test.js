@@ -250,4 +250,19 @@ describe('processMotDefects', () => {
 			`2025 - 1x Identification of the vehicle, 1x Brakes\n2024 - 1x Steering, 1x Visibility\n2023 - 1x Axles, wheels, tyres and suspension, 1x Body, structure and attachments\n`,
 		);
 	});
+
+	test('should keep the summary within the Discord embed field limit', () => {
+		const defects = ['(1.1)', '(2.1)', '(3.1)', '(4.1)', '(5.1)', '(6.1)', '(8.1)'].map((text) => ({ text, type: 'MAJOR' }));
+		const year = new Date().getFullYear();
+		const motTests = Array.from({ length: 10 }, () => ({ completedDate: `${year}-01-01T12:00:00.000Z`, defects }));
+
+		const { motDefectsSummary } = processMotDefects(motTests);
+		const lines = motDefectsSummary.split('\n');
+
+		expect(motDefectsSummary.length).toBeLessThanOrEqual(1024);
+		expect(lines.pop()).toBe('…older tests not shown');
+		// every line that is shown is complete
+		expect(lines.length).toBeGreaterThan(0);
+		expect(new Set(lines).size).toBe(1);
+	});
 });
