@@ -1,4 +1,14 @@
-import { countDefects, describeResult, listAreas, listDefects, sortTests } from '#helpers/mot.js';
+import {
+	countDefects,
+	describeDuration,
+	describeResult,
+	findGaps,
+	groupRetests,
+	joinWithin,
+	listAreas,
+	listDefects,
+	sortTests,
+} from '#helpers/mot.js';
 
 const defect = (type, text) => ({ type, text });
 
@@ -45,16 +55,73 @@ describe('mot', () => {
 			defect('MAJOR', 'Brake pad(s) less than 1.5 mm thick (1.1.13 (a) (ii))'),
 			defect('FAIL', 'Tyre worn (4.1.E.1)'),
 		];
-		expect(listDefects({ defects })).toBe(
+		expect(listDefects({ defects }).join('\n')).toBe(
 			'**❌ Major**\n- Brake pad(s) less than 1.5 mm thick\n**❌ Failure**\n- Tyre worn\n**⚠️ Advisory**\n- Oil leak, but not excessive',
 		);
 	});
 
-	test('should cut a long defect list and say how many are hidden', () => {
-		const defects = Array.from({ length: 60 }, () => defect('ADVISORY', 'x'.repeat(98)));
-		const output = listDefects({ defects });
-		expect(output.length).toBeLessThan(3100);
-		const shown = output.split('\n').filter((line) => line.startsWith('- ')).length;
-		expect(output).toContain(`…and ${60 - shown} more`);
+	test('should cut a long list and say how many defects are hidden', () => {
+		expect(joinWithin(['**Major**', '- one', '- two'], 100)).toBe('**Major**\n- one\n- two');
+		expect(joinWithin(['**Major**', '- one', '- two', '- three'], 17)).toBe('**Major**\n- one\n…and 2 more defects');
+	});
+
+	test('should describe durations', () => {
+		expect([30, 150, 600, 1100].map(describeDuration)).toStrictEqual(['1 month', '5 months', '20 months', '3 years']);
+	});
+});
+
+const mot = (completedDate, testResult = 'PASSED', expiryDate = undefined) => ({ completedDate, testResult, expiryDate });
+
+describe('groupRetests', () => {
+	const group = (...tests) => groupRetests(tests).map((tests) => tests.map((test) => test.completedDate));
+
+	test('should group a failure with a retest up to 30 days later', () => {
+		expect(group(mot('2025-01-01', 'FAILED'), mot('2025-01-31'))).toStrictEqual([['2025-01-31', '2025-01-01']]);
+		expect(group(mot('2025-01-01', 'FAILED'), mot('2025-02-01'))).toStrictEqual([['2025-02-01'], ['2025-01-01']]);
+	});
+
+	test('should follow several failures', () => {
+		expect(group(mot('2025-01-01', 'FAILED'), mot('2025-01-20', 'FAILED'), mot('2025-02-10'))).toHaveLength(1);
+	});
+
+	test('should not group a test after a pass', () => {
+		expect(group(mot('2025-01-01'), mot('2025-01-10'))).toHaveLength(2);
+	});
+});
+
+describe('findGaps', () => {
+	const gaps = (tests, options) => [...findGaps(tests, options).values()];
+
+	test('should measure from the expiry to the next pass, ignoring failures', () => {
+		const tests = [
+			mot('2021-05-01', 'PASSED', '2022-05-01'),
+			mot('2022-08-01', 'FAILED'),
+			mot('2022-10-01', 'PASSED', '2023-10-01'),
+			mot('2023-10-20', 'PASSED', '2024-10-19'),
+		];
+		const result = findGaps(tests);
+		expect(result.size).toBe(1);
+		expect(result.get(tests[2])).toBe(153);
+	});
+
+	test('should allow for the 2020 extension', () => {
+		expect(gaps([mot('2019-04-01', 'PASSED', '2020-04-01'), mot('2020-09-20')])).toStrictEqual([]);
+		expect(gaps([mot('2019-04-01', 'PASSED', '2020-04-01'), mot('2020-12-01')])).toStrictEqual([61]);
+	});
+
+	test('should check the first MOT only when asked to', () => {
+		const registrationDate = '2015-01-01';
+		expect(gaps([mot('2018-07-01')], { registrationDate, checkFirstMot: true })).toStrictEqual([181]);
+		expect(gaps([mot('2018-07-01')], { registrationDate })).toStrictEqual([]);
+		expect(gaps([mot('2006-07-01')], { registrationDate: '1999-01-01', checkFirstMot: true })).toStrictEqual([]);
+	});
+
+	test('should ignore vehicles old enough to be exempt', () => {
+		const tests = [mot('2020-01-01', 'PASSED', '2021-01-01'), mot('2024-01-01')];
+		expect(gaps(tests, { registrationDate: '1975-01-01' })).toStrictEqual([]);
+	});
+
+	test('should cope with a missing expiry date', () => {
+		expect(gaps([mot('2020-01-01'), mot('2024-01-01')])).toStrictEqual([]);
 	});
 });

@@ -1,7 +1,7 @@
 import { ApplicationIntegrationType, InteractionContextType, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { fetchVehicleData } from '#helpers/apis/fetchVehicleData.js';
 import { createErrorCard } from '#helpers/cards/errorCard.js';
-import { createVehicleCard, formatRegistration, TEST_MENU_ID } from '#helpers/cards/vehicleCard.js';
+import { createVehicleCard, DEFECTS_ID, formatRegistration } from '#helpers/cards/vehicleCard.js';
 import { calculateColour } from '#helpers/formatting/calculateColour.js';
 import { createImportStatus } from '#helpers/formatting/createImportStatus.js';
 import { createLastV5 } from '#helpers/formatting/createLastV5.js';
@@ -123,6 +123,12 @@ export default {
 			],
 			vin: data?.vin?.vin,
 			motTests: data?.mot?.motTests,
+			registrationDate: data?.mot?.registrationDate,
+			// Imports can arrive with an older registration date, and Northern Ireland allows 4 years
+			checkFirstMot:
+				data?.ves?.typeApproval === 'M1' &&
+				!data.ves.monthOfFirstDvlaRegistration &&
+				!data?.mot?.motTests?.some((test) => test.dataSource === 'DVA NI'),
 			// A new car has no MOT history to load
 			failedApis: failed.filter((api) => api !== 'mot' || data?.ves?.motStatus !== 'No details held by DVLA'),
 			taxCost: taxCost.startsWith('£') ? taxCost : null,
@@ -137,7 +143,7 @@ export default {
 
 		// Create accent colour
 		let isRed = card.latestTestFailed;
-		let isAmber = card.warnings.length > 0;
+		let isAmber = card.hasWarnings;
 		const now = new Date();
 		const in30Days = new Date();
 		in30Days.setDate(now.getDate() + 30);
@@ -200,8 +206,7 @@ export default {
 					});
 					return;
 				}
-				const nextView =
-					i.customId === TEST_MENU_ID ? { page: 'mot', selected: Number(i.values[0]) } : { page: i.customId };
+				const nextView = { page: i.customId === DEFECTS_ID ? 'mot' : i.customId };
 				await i.update(card.render(nextView));
 				// Only after success, as the 'end' handler renders this page again
 				view = nextView;

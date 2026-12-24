@@ -36,7 +36,15 @@ const SEVERITIES = [
 ];
 
 const REFERENCE = /\s*\(\d+\.[\dA-Za-z.]*(?:\s*\(\w+\))*\)\s*$/;
-const MAX_DEFECT_TEXT = 3000;
+const MS_PER_DAY = 1000 * 60 * 60 * 24;
+// Covers the retest window of 10 working days, and slower repairs
+const RETEST_DAYS = 30;
+const MIN_GAP_DAYS = 30;
+const FIRST_MOT_YEARS = 3;
+// Vehicles of this age do not need an MOT
+const EXEMPT_YEARS = 40;
+// Online records start in 2005, so an earlier first MOT cannot be checked
+const RECORDS_START = '2006-01-01';
 
 /**
  * Sort MOT tests, newest first
@@ -121,7 +129,7 @@ function describeResult(test) {
 /**
  * List the defects of a test in the tester's words, grouped by severity
  * @param {Object} test MOT test
- * @returns {string} Markdown list
+ * @returns {Array} Markdown lines
  */
 function listDefects(test) {
 	const lines = SEVERITIES.flatMap(({ types, heading }) => {
@@ -129,16 +137,115 @@ function listDefects(test) {
 		if (defects.length === 0) return [];
 		return [`**${heading}**`, ...defects.map(({ text }) => `- ${(text || 'No description').replace(REFERENCE, '')}`)];
 	});
-
-	let output = '';
-	for (const [i, line] of lines.entries()) {
-		if (output.length + line.length > MAX_DEFECT_TEXT) {
-			const hidden = lines.slice(i).filter((rest) => rest.startsWith('- ')).length;
-			return `${output}…and ${hidden} more`;
-		}
-		output += `${line}\n`;
-	}
-	return output.trimEnd();
+	return lines.length > 0 ? lines : ['No defects recorded'];
 }
 
-export { countDefects, describeResult, getDefects, isFailedTest, listAreas, listDefects, sortTests };
+/**
+ * Join lines, cutting them to a length and saying how many list items are hidden
+ * @param {Array} lines Markdown lines
+ * @param {number} maxLength length to cut to, before the note about hidden items
+ * @returns {string} text
+ */
+function joinWithin(lines, maxLength) {
+	let length = 0;
+	const end = lines.findIndex((line) => {
+		length += line.length + 1;
+		return length > maxLength;
+	});
+	if (end === -1) return lines.join('\n');
+	const hidden = lines.slice(end).filter((line) => line.startsWith('- ')).length;
+	return [...lines.slice(0, end), hidden > 0 ? `…and ${hidden} more defects` : '…'].join('\n');
+}
+
+/**
+ * Group each failed test with its retests. A test is a retest if the previous one was failed up to 30 days before.
+ * @param {Array} motTests motTests from MOT API
+ * @returns {Array} groups of tests, both newest first
+ */
+function groupRetests(motTests) {
+	const groups = [];
+	for (const test of sortTests(motTests)) {
+		const next = groups[groups.length - 1];
+		const days = next && (new Date(next[next.length - 1].completedDate) - new Date(test.completedDate)) / MS_PER_DAY;
+		if (next && isFailedTest(test) && days <= RETEST_DAYS) next.push(test);
+		else groups.push([test]);
+	}
+	return groups;
+}
+
+/**
+ * Add years or months to a date
+ * @param {string|Date} date date to add to
+ * @param {{ years?: number, months?: number }} amount what to add
+ * @returns {Date} new date
+ */
+function addTime(date, { years = 0, months = 0 }) {
+	const result = new Date(date);
+	result.setUTCMonth(result.getUTCMonth() + months + years * 12);
+	return result;
+}
+
+/**
+ * MOTs due from 30 March to 31 July 2020 were extended by 6 months
+ * @param {Date} dueDate date the MOT was due
+ * @returns {Date} date it was due after any extension
+ */
+function extendForPandemic(dueDate) {
+	const isExtended = dueDate >= new Date('2020-03-30') && dueDate < new Date('2020-08-01');
+	return isExtended ? addTime(dueDate, { months: 6 }) : dueDate;
+}
+
+/**
+ * Find times without a valid MOT, from one expiring until the next pass
+ * @param {Array} motTests motTests from MOT API
+ * @param {Object} options
+ * @param {string} options.registrationDate date of first registration, if known
+ * @param {boolean} options.checkFirstMot whether the first MOT was due 3 years after registration
+ * @returns {Map} days without an MOT, keyed by the test that ended the gap
+ */
+function findGaps(motTests, { registrationDate, checkFirstMot = false } = {}) {
+	const gaps = new Map();
+	const exemptFrom = registrationDate ? addTime(registrationDate, { years: EXEMPT_YEARS }) : null;
+	let validUntil = null;
+
+	if (registrationDate && checkFirstMot) {
+		const firstDue = addTime(registrationDate, { years: FIRST_MOT_YEARS });
+		if (firstDue >= new Date(RECORDS_START)) validUntil = extendForPandemic(firstDue);
+	}
+
+	for (const test of sortTests(motTests).reverse()) {
+		if (isFailedTest(test)) continue;
+
+		const isExempt = exemptFrom && validUntil >= exemptFrom;
+		const days = validUntil ? Math.floor((new Date(test.completedDate) - validUntil) / MS_PER_DAY) : 0;
+		if (!isExempt && days >= MIN_GAP_DAYS) gaps.set(test, days);
+
+		validUntil = test.expiryDate ? extendForPandemic(new Date(test.expiryDate)) : null;
+	}
+	return gaps;
+}
+
+/**
+ * Describe a number of days in months or years
+ * @param {number} days number of days, at least 30
+ * @returns {string} duration
+ */
+function describeDuration(days) {
+	const months = Math.max(1, Math.round(days / 30.44));
+	if (months < 24) return months === 1 ? '1 month' : `${months} months`;
+	return `${Math.round(months / 12)} years`;
+}
+
+export {
+	countDefects,
+	describeDuration,
+	describeResult,
+	findGaps,
+	getDefects,
+	groupRetests,
+	isFailedTest,
+	joinWithin,
+	listAreas,
+	listDefects,
+	sortTests,
+};

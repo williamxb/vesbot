@@ -50,11 +50,13 @@ async function runCommand(registration = 'AB08XYZ') {
 const getComponents = (payload) => payload.components[0].toJSON().components;
 const getText = (payload) =>
 	getComponents(payload)
+		.flatMap((component) => [component, ...(component.components || [])])
 		.map((component) => component.content)
 		.filter(Boolean)
 		.join('\n');
+const getMots = (payload) => getComponents(payload).find((component) => component.type === ComponentType.Collapsible).items;
 const getRowItems = (payload) => getComponents(payload).flatMap((component) => component.components || []);
-const getControls = (payload) => getRowItems(payload).filter((item) => item.type !== ComponentType.OverflowMenu);
+const getControls = (payload) => getRowItems(payload).filter((item) => item.type === ComponentType.Button);
 const getLinks = (payload) =>
 	getRowItems(payload)
 		.filter((item) => item.type === ComponentType.OverflowMenu)
@@ -80,14 +82,40 @@ describe('reg pages', () => {
 		expect(getControls(payload).map(({ label }) => label)).toStrictEqual(['Overview', 'MOT history', 'Mileage']);
 	});
 
-	test('should show the defects of the test picked in the menu', async () => {
+	test('should open the failed test from the button beside the warning', async () => {
+		const { interaction, onCollect } = await runCommand();
+		const section = getComponents(interaction.editReply.mock.lastCall[0]).find((component) => component.accessory);
+		expect(section.accessory.label).toBe('See defects');
+
+		const update = jest.fn(async () => {});
+		await onCollect({ user: { id: 'owner' }, customId: section.accessory.custom_id, update });
+		expect(getText(update.mock.lastCall[0])).toContain('1 of 2 MOTs failed on the first try');
+		const [failed, passed] = getMots(update.mock.lastCall[0]);
+		expect(failed.label).toBe('❌ 3 Dec 2024 · Failed · 98,410 mi');
+		expect(failed.expanded).toBe(true);
+		expect(failed.components[0].content).toContain('- Offside Front Brake pad(s) less than 1.5 mm thick\n');
+		expect(passed.description).toBe('No defects');
+		expect(passed.expanded).toBe(false);
+		expect(logger.error).not.toHaveBeenCalled();
+	});
+
+	test('should show a retest and a gap on one MOT', async () => {
+		const [failed, passed] = vehicle.mot.motTests;
+		const motTests = [
+			{ ...passed, completedDate: '2024-12-05T10:00:00Z', odometerValue: '98420' },
+			failed,
+			{ ...passed, completedDate: '2023-06-01T10:00:00Z', expiryDate: '2024-06-01' },
+		];
+		fetchVehicleData.mockResolvedValue({ data: { ...vehicle, mot: { motTests } }, failed: [] });
 		const { onCollect } = await runCommand();
 		const update = jest.fn(async () => {});
 		await onCollect({ user: { id: 'owner' }, customId: 'mot', update });
-		expect(getText(update.mock.lastCall[0])).toContain('1 of 2 MOT tests failed');
-		await onCollect({ user: { id: 'owner' }, customId: 'test', values: ['0'], update });
-		expect(getText(update.mock.lastCall[0])).toContain('- Offside Front Brake pad(s) less than 1.5 mm thick\n');
-		expect(logger.error).not.toHaveBeenCalled();
+		const mots = getMots(update.mock.lastCall[0]);
+		expect(mots).toHaveLength(2);
+		expect(mots[0].label).toBe('✅ 5 Dec 2024 · Passed on retest · 98,420 mi');
+		expect(mots[0].description).toContain('⚠️ No MOT for 6 months before this pass');
+		expect(mots[0].components[0].content).toContain('**Failed** on');
+		expect(getText(update.mock.lastCall[0])).toContain('⚠️ 6 months without a valid MOT');
 	});
 
 	test('should link to GOV.UK, even after the buttons expire', async () => {
@@ -124,9 +152,11 @@ describe('reg pages', () => {
 		const { onCollect } = await runCommand();
 		const update = jest.fn(async () => {});
 		await onCollect({ user: { id: 'owner' }, customId: 'mot', update });
-		expect(getText(update.mock.lastCall[0]).length).toBeLessThan(4000);
-		await onCollect({ user: { id: 'owner' }, customId: 'test', values: ['24'], update });
-		expect(getText(update.mock.lastCall[0]).length).toBeLessThan(4000);
+		const mots = getMots(update.mock.lastCall[0]);
+		const text = getText(update.mock.lastCall[0]) + mots.map((item) => item.components[0].content).join('');
+		expect(mots).toHaveLength(10);
+		expect(text).toContain('30 older MOTs not listed');
+		expect(text.length).toBeLessThan(4000);
 		expect(logger.error).not.toHaveBeenCalled();
 	});
 });

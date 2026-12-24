@@ -2,29 +2,36 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
+	CollapsibleBuilder,
 	ComponentType,
 	ContainerBuilder,
 	MenuActionItemStyle,
 	MessageFlags,
 	OverflowMenuBuilder,
-	StringSelectMenuBuilder,
 } from 'discord.js';
 import { formatReading } from '#helpers/formatting/createMileageStats.js';
 import { discordDate } from '#helpers/formatting/discordDate.js';
 import {
 	countDefects,
+	describeDuration,
 	describeResult,
+	findGaps,
 	getDefects,
+	groupRetests,
 	isFailedTest,
+	joinWithin,
 	listAreas,
 	listDefects,
 	sortTests,
 } from '#helpers/mot.js';
 
 const PAGES = { overview: 'Overview', mot: 'MOT history', mileage: 'Mileage' };
-const TEST_MENU_ID = 'test';
-const MAX_LISTED_TESTS = 10;
-const MAX_MENU_OPTIONS = 25;
+// Opens the MOT history page, but needs an ID of its own as the page button is in the same message
+const DEFECTS_ID = 'defects';
+// Discord allows 10 items in a collapsible, and 4,000 characters of text in a message
+const MAX_LISTED_MOTS = 10;
+const MAX_DEFECT_TEXT = 2800;
+const MIN_DEFECT_TEXT = 100;
 const FAILED_API_LABELS = { ves: 'tax and MOT status', mot: 'MOT history and mileage', vin: 'VIN', hpi: 'trim level' };
 
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -36,6 +43,66 @@ const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
  */
 function formatRegistration(registration) {
 	return registration.replace(/^([A-Z]{2}\d{2})([A-Z]{3})$/, '$1 $2');
+}
+
+/**
+ * Format a date for a label, where Discord timestamps do not work
+ * @param {string} date date of a test
+ * @returns {string} short date
+ */
+function formatShortDate(date) {
+	return new Date(date).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+}
+
+/**
+ * Create the expanding list of MOTs
+ * @param {Array} groups tests grouped with their retests
+ * @param {Map} gaps days without an MOT, keyed by the test that ended the gap
+ * @returns {CollapsibleBuilder} list
+ */
+function createMotList(groups, gaps) {
+	let remaining = MAX_DEFECT_TEXT;
+
+	const items = groups.map((group, i) => {
+		const latest = group[0];
+		const first = group[group.length - 1];
+		const isRetested = group.length > 1;
+
+		let result = describeResult(latest);
+		if (isRetested) result = isFailedTest(latest) ? `Failed ${group.length} times` : 'Passed on retest';
+
+		const gap = group.map((test) => gaps.get(test)).find(Boolean);
+		const counts = countDefects(isRetested ? first : latest) || 'no defects';
+		const description = [
+			gap && `⚠️ No MOT for ${describeDuration(gap)} before this pass`,
+			isRetested ? `First failed on ${formatShortDate(first.completedDate)}: ${counts}` : capitalise(counts),
+		];
+
+		const lines = group.flatMap((test, j) => {
+			if (!isRetested) return listDefects(test);
+			const reading = formatReading(test);
+			const heading = `**${describeResult(test)}** on ${discordDate(test.completedDate)}${reading ? ` at ${reading}` : ''}`;
+			return [...(j > 0 ? [''] : []), heading, ...listDefects(test)];
+		});
+		// Leave room for the older MOTs
+		const content = joinWithin(lines, remaining - (groups.length - 1 - i) * MIN_DEFECT_TEXT);
+		remaining -= content.length;
+
+		return {
+			label: [
+				`${isFailedTest(latest) ? '❌' : '✅'} ${formatShortDate(latest.completedDate)}`,
+				result,
+				formatReading(latest),
+			]
+				.filter(Boolean)
+				.join(' · '),
+			description: description.filter(Boolean).join(' · ').slice(0, 100),
+			expanded: i === 0 && isFailedTest(latest),
+			components: [{ type: ComponentType.TextDisplay, content }],
+		};
+	});
+
+	return new CollapsibleBuilder({ items });
 }
 
 /**
@@ -85,12 +152,12 @@ function createMotWarning(test) {
 /**
  * Create the pages of the vehicle card
  * @param {Object} vehicle formatted vehicle details
- * @returns {{ render: Function, warnings: Array }} function that renders a page, and the warnings shown
+ * @returns {{ render: Function, hasWarnings: boolean, latestTestFailed: boolean }} function that renders a page, and what it warns about
  */
 function createVehicleCard(vehicle) {
 	const tests = sortTests(vehicle.motTests);
-	const testsWithDefects = tests.filter((test) => countDefects(test)).slice(0, MAX_MENU_OPTIONS);
-	const warnings = [createMotWarning(tests[0]), vehicle.mileageWarning, vehicle.importWarning].filter(Boolean);
+	const motWarning = createMotWarning(tests[0]);
+	const otherWarnings = [vehicle.mileageWarning, vehicle.importWarning].filter(Boolean);
 
 	const pages = ['overview'];
 	if (tests.length > 0) pages.push('mot');
@@ -101,7 +168,7 @@ function createVehicleCard(vehicle) {
 		if (content) container.addSeparatorComponents((s) => s).addTextDisplayComponents((text) => text.setContent(content));
 	};
 
-	const addOverview = (container) => {
+	const addOverview = (container, expired) => {
 		const advisories = tests[0] && !isFailedTest(tests[0]) ? getDefects(tests[0], ['ADVISORY', 'USER ENTERED']) : [];
 		const advisoryText =
 			advisories.length > 0
@@ -109,7 +176,22 @@ function createVehicleCard(vehicle) {
 				: '';
 		const missing = vehicle.failedApis.map((api) => FAILED_API_LABELS[api]).filter(Boolean);
 
-		addText(container, [warnings.join('\n\n')]);
+		if (motWarning && !expired) {
+			container
+				.addSeparatorComponents((s) => s)
+				.addSectionComponents((section) =>
+					section
+						.addTextDisplayComponents((text) => text.setContent(motWarning))
+						.setButtonAccessory((button) =>
+							button.setCustomId(DEFECTS_ID).setLabel('See defects').setStyle(ButtonStyle.Secondary),
+						),
+				);
+			if (otherWarnings.length > 0) {
+				container.addTextDisplayComponents((text) => text.setContent(otherWarnings.join('\n\n')));
+			}
+		} else {
+			addText(container, [[motWarning, ...otherWarnings].filter(Boolean).join('\n\n')]);
+		}
 		addText(container, [
 			vehicle.taxStatus + (vehicle.taxCost ? ` · ${vehicle.taxCost}` : ''),
 			vehicle.motStatus + advisoryText,
@@ -124,29 +206,23 @@ function createVehicleCard(vehicle) {
 		]);
 	};
 
-	const addMot = (container, selected) => {
-		const test = testsWithDefects[selected];
-		if (test) {
-			const reading = formatReading(test);
-			addText(container, [
-				`**${describeResult(test)}** on ${discordDate(test.completedDate)}${reading ? ` at ${reading}` : ''}\n`,
-				listDefects(test),
-			]);
-			return;
-		}
+	const addMot = (container) => {
+		const groups = groupRetests(tests);
+		const failed = groups.filter((group) => isFailedTest(group[group.length - 1])).length;
+		const gaps = findGaps(tests, vehicle);
+		const longestGap = describeDuration(Math.max(...gaps.values()));
 
-		const failed = tests.filter(isFailedTest).length;
 		addText(container, [
-			failed > 0 ? `**${failed} of ${tests.length} MOT tests failed**` : '**No failed MOT tests**',
-			...tests.slice(0, MAX_LISTED_TESTS).flatMap((t) => {
-				const counts = countDefects(t);
-				return [
-					[`${isFailedTest(t) ? '❌' : '✅'} ${discordDate(t.completedDate)}`, formatReading(t)].filter(Boolean).join(' · '),
-					counts && `-# ${capitalise(counts)}: ${listAreas(t.defects, t.completedDate)}`,
-				];
-			}),
-			tests.length > MAX_LISTED_TESTS && `-# ${tests.length - MAX_LISTED_TESTS} older tests not listed`,
+			failed > 0 ? `**${failed} of ${groups.length} MOTs failed on the first try**` : '**No failed MOTs**',
+			gaps.size === 1 && `⚠️ ${longestGap} without a valid MOT on record. It may have been off the road.`,
+			gaps.size > 1 && `⚠️ ${gaps.size} gaps without a valid MOT on record, the longest ${longestGap}. It may have been off the road.`,
 		]);
+		container.addCollapsibleComponents(createMotList(groups.slice(0, MAX_LISTED_MOTS), gaps));
+		if (groups.length > MAX_LISTED_MOTS) {
+			container.addTextDisplayComponents((text) =>
+				text.setContent(`-# ${groups.length - MAX_LISTED_MOTS} older MOTs not listed. See MOT history in the ⋯ menu.`),
+			);
+		}
 	};
 
 	const addMileage = (container) => {
@@ -164,25 +240,12 @@ function createVehicleCard(vehicle) {
 		}
 	};
 
-	const createTestMenu = (selected) =>
-		new StringSelectMenuBuilder()
-			.setCustomId(TEST_MENU_ID)
-			.setPlaceholder('Read the defects from one test')
-			.addOptions(
-				testsWithDefects.map((test, i) => ({
-					label: `${new Date(test.completedDate).toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' })}: ${describeResult(test).toLowerCase()}`,
-					description: countDefects(test).slice(0, 100),
-					value: String(i),
-					default: i === selected,
-				})),
-			);
-
 	/**
 	 * Render a page of the card
-	 * @param {Object} view page name, index of the selected MOT test, and whether the controls have expired
+	 * @param {Object} view page name, and whether the controls have expired
 	 * @returns {Object} message payload
 	 */
-	const render = ({ page = 'overview', selected = null, expired = false } = {}) => {
+	const render = ({ page = 'overview', expired = false } = {}) => {
 		const container = new ContainerBuilder()
 			.setAccentColor(vehicle.accentColour)
 			.addTextDisplayComponents((text) =>
@@ -191,15 +254,12 @@ function createVehicleCard(vehicle) {
 				),
 			);
 
-		if (page === 'mot') addMot(container, selected);
+		if (page === 'mot') addMot(container);
 		else if (page === 'mileage') addMileage(container);
-		else addOverview(container);
+		else addOverview(container, expired);
 
 		if (expired && pages.length > 1) {
 			container.addTextDisplayComponents((text) => text.setContent('-# Run the command again to see the other pages'));
-		}
-		if (!expired && page === 'mot' && testsWithDefects.length > 0) {
-			container.addActionRowComponents(new ActionRowBuilder().addComponents(createTestMenu(selected)));
 		}
 
 		const controls = new ActionRowBuilder();
@@ -218,7 +278,7 @@ function createVehicleCard(vehicle) {
 		return { components: [container], flags: MessageFlags.IsComponentsV2 };
 	};
 
-	return { render, warnings, latestTestFailed: Boolean(tests[0] && isFailedTest(tests[0])) };
+	return { render, hasWarnings: Boolean(motWarning) || otherWarnings.length > 0, latestTestFailed: Boolean(motWarning) };
 }
 
-export { createVehicleCard, formatRegistration, TEST_MENU_ID };
+export { createVehicleCard, DEFECTS_ID, formatRegistration };
