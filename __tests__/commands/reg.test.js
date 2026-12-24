@@ -165,6 +165,16 @@ describe('reg pages', () => {
 		expect(getChart(interaction.editReply.mock.lastCall[0])).toBe('https://chart.test/1');
 	});
 
+	test.each([
+		['a UK car from new', {}, 'about 9,800 mi a year'],
+		['an import from its first reading', { monthOfFirstDvlaRegistration: '2020-01' }, 'about 7,200 mi a year'],
+	])('should average the mileage of %s', async (_, ves, average) => {
+		const mot = { ...vehicle.mot, registrationDate: '2014-11-01' };
+		fetchVehicleData.mockResolvedValue({ data: { ves: { ...vehicle.ves, ...ves }, mot }, failed: [] });
+		const { interaction } = await runCommand();
+		expect(getText(interaction.editReply.mock.lastCall[0])).toContain(average);
+	});
+
 	test('should list recent readings when the chart is unavailable, then try the chart again', async () => {
 		const [failed, passed] = vehicle.mot.motTests;
 		const older = Array.from({ length: 10 }, (_, i) => ({

@@ -8,6 +8,7 @@ import { createPowertrain } from '#helpers/formatting/createPowertrain.js';
 import { createTaxCost } from '#helpers/formatting/createTaxCost.js';
 import { createTaxStatus } from '#helpers/formatting/createTaxStatus.js';
 import { createVehicleYear } from '#helpers/formatting/createVehicleYear.js';
+import { parseRegistrationDate } from '#helpers/formatting/parseRegistrationDate.js';
 
 /**
  * Convert an all-capitals name to title case, leaving short names such as BMW and mixed-case names alone
@@ -46,6 +47,8 @@ function createVehicle(registration, data, failed) {
 	const { taxCost } = createTaxCost(data?.ves, data?.mot);
 	const { lezTitle, lezStatus } = createLEZCompliance(data);
 	const [lezStandard, lezResult] = lezStatus.split('\n');
+	// Only DVLA shows whether a vehicle was imported, and a used import was not new when it was registered
+	const wasNewWhenRegistered = data?.ves && !data.ves.monthOfFirstDvlaRegistration;
 
 	return {
 		registration,
@@ -72,7 +75,7 @@ function createVehicle(registration, data, failed) {
 		...createLastV5(data?.ves),
 		...createTaxStatus(data?.ves),
 		...createMotStatus(data?.ves, data?.mot),
-		...createMileageStats(data?.mot?.motTests),
+		...createMileageStats(data?.mot?.motTests, wasNewWhenRegistered ? parseRegistrationDate(data.mot, data.ves) : null),
 	};
 }
 

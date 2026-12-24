@@ -34,6 +34,23 @@ describe('createMileageStats', () => {
 		expect(result.mileageChart.type).toBe('scatter');
 	});
 
+	test('counts from when the vehicle was new', () => {
+		const tests = [reading('2025-06-01', '84000'), reading('2026-06-01', '96000')];
+		const { averageMileage, mileageChart } = createMileageStats(tests, new Date('2022-06-01'));
+		expect(averageMileage).toBe('about 24,000 mi a year');
+		const start = mileageChart.data.datasets.find(({ label }) => label === 'Before first MOT');
+		expect(start.data).toStrictEqual([
+			{ x: 2022.41, y: 0 },
+			{ x: 2025.41, y: 84000 },
+		]);
+		expect(mileageChart.options.scales.xAxes[0].ticks.min).toBe(2022);
+	});
+
+	test('ignores a date new that is after the first reading', () => {
+		const tests = [reading('2022-01-01', '100000'), reading('2023-01-01', '110000')];
+		expect(createMileageStats(tests, new Date('2022-06-01'))).toStrictEqual(createMileageStats(tests));
+	});
+
 	test('warns about a drop and leaves out the average', () => {
 		const result = createMileageStats([
 			reading('2022-01-01', '100000'),
