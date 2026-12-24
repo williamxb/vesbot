@@ -3,29 +3,46 @@
 [![Docker](https://github.com/williamxb/vesbot/actions/workflows/docker-publish.yml/badge.svg?branch=main)](https://github.com/williamxb/vesbot/actions/workflows/docker-publish.yml)
 
 # 🚗 vesbot | Vehicle Enquiry Bot for Discord
-A Discord bot for checking UK vehicle details; MOT history, tax status, spurious history, and more.
+A Discord bot for checking UK vehicle details; MOT history, tax status, mileage, and more.
 
   - Make, model, and spec/description
-  - Vehicle status: Category write off, stolen, scrapped
   - Date of last V5C issue
-  - Overview of MOT history
+  - MOT history, with defects, retests and gaps between tests
+  - Mileage chart and last recorded mileage
   - Tax and MOT status and expiry
   - Tax cost if calculable
   - LEZ compliance estimate if calculable
 
 ## Usage
 ### Discord command:
-`/reg <registration>` - Look up registration
+`/reg <registration>` - Look up registration. Works in servers and DMs, once every 5 seconds per person.
 
-![](./example.jpg "Example output")
+![The /reg card for a made-up car: an overview with warnings first, an expanding MOT history, and a mileage chart](./example.png "Example output")
+
+_Mock-up with a made-up vehicle._
 
 ## Prerequisites
  - Node.js v26, npm
  - [Discord App](https://discord.com/developers/docs/quick-start/getting-started)
- - Environment tokens set up - see `.env.example`
+ - Environment variables set up - see [Configuration](#configuration)
  - (Optional) Docker for containerised deployment
 
+## Configuration
+Copy `.env.example` to `.env` and fill in the values. Only the Discord token is required. Any data source without its variables is skipped, and its details are left out of the reply.
+
+| Variables | Needed for |
+| --- | --- |
+| `DISCORD_APP_TOKEN` | **Required.** Running the bot |
+| `VES_API_KEY` | Tax, MOT status, colour and V5C date, from the [DVLA Vehicle Enquiry Service API](https://developer-portal.driver-vehicle-licensing.api.gov.uk/apis/vehicle-enquiry-service/vehicle-enquiry-service-description.html) |
+| `MOT_CLIENT_ID`, `MOT_CLIENT_SECRET`, `MOT_API_KEY`, `MOT_CLIENT_SCOPE_URL`, `MOT_CLIENT_AUTHORITY` | MOT history and mileage, from the [DVSA MOT history API](https://documentation.history.mot.api.gov.uk/). DVSA [closed new registrations](https://documentation.history.mot.api.gov.uk/mot-history-api/register) as of December 2026 |
+| `VIN_URL`, `VIN_AUTH_URL`, `VIN_USERNAME`, `VIN_PASSWORD` | VIN lookup |
+| `DISCORD_NOTIFICATION_WEBHOOK_URL` | Alerts in a Discord channel when a data source fails |
+| `CACHE_ENABLED` | Set to `true` to cache results that rarely change. DVLA and MOT results are never cached |
+| `CACHE_URI`, `CACHE_TTL_DAYS` | Where the cache is kept, and for how many days (default 30) |
+| `LOG_LEVEL` | How much is logged, such as `debug` or `warn` |
+
 ## Installation
+The bot registers `/reg` with Discord each time it starts. Use a separate Discord app for testing, as a test copy would otherwise overwrite the live bot's commands.
 
 ### Node.js
 ```bash
@@ -36,7 +53,8 @@ cd vesbot
 # Install dependencies
 npm i
 
-# Populate .env with required values
+# Create .env, then fill in the values
+cp .env.example .env
 
 # Start the bot
 node .
@@ -81,3 +99,17 @@ services:
 volumes:
   vesbot-data:
 ```
+
+```bash
+# Start the bot
+docker compose up -d
+```
+
+## Development
+```bash
+npm test
+npm run lint
+```
+
+## License
+[MIT](./LICENSE)

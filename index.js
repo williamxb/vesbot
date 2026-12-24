@@ -87,7 +87,7 @@ client.on(Events.Error, (error) => {
 });
 
 // When the client is ready, run this code (only once).
-client.once(Events.ClientReady, (readyClient) => {
+client.once(Events.ClientReady, async (readyClient) => {
 	logger.info(`Ready! Logged in as ${readyClient.user.tag}`, { user: readyClient.user.tag });
 
 	// Log Discord Gateway Heartbeat every 10 minutes
@@ -96,6 +96,17 @@ client.once(Events.ClientReady, (readyClient) => {
 			logger.info('Discord Gateway Heartbeat', { gatewayPingMs: client.ws.ping });
 		}
 	}, 600000);
+
+	// Replaces the app's whole command list, so Discord always matches this version of the bot
+	try {
+		const registered = await readyClient.application.commands.set(
+			client.commands.map((command) => command.data.toJSON()),
+		);
+		logger.info(`Registered ${registered.size} commands`, { count: registered.size });
+	} catch (error) {
+		// Commands registered by an earlier start still work
+		logger.error('Failed to register commands', { error: error.stack });
+	}
 });
 
 // Docker stops the bot with SIGTERM, which Node ignores by default when it is the container's main process

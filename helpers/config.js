@@ -2,7 +2,7 @@ import 'dotenv/config.js';
 
 // check required variables are in place
 const missingVars = [],
-	requiredVars = ['DISCORD_APP_TOKEN', 'DISCORD_APP_ID'];
+	requiredVars = ['DISCORD_APP_TOKEN'];
 
 for (const envVar of requiredVars) {
 	if (!process.env[envVar]) {
@@ -17,7 +17,6 @@ if (missingVars.length > 0) {
 export default {
 	discord: {
 		token: process.env.DISCORD_APP_TOKEN,
-		clientId: process.env.DISCORD_APP_ID,
 	},
 	apis: {
 		ves: {
