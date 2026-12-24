@@ -1,4 +1,5 @@
 import { add, isBefore, startOfDay } from 'date-fns';
+import { parseRegistrationDate } from '#helpers/formatting/parseRegistrationDate.js';
 
 /**
  * VED rates for calculating vehicle tax cost
@@ -26,6 +27,7 @@ const RATES = {
 		{ co2: 255, band: 'L', rate: 760 },
 		{ co2: 999, band: 'M', rate: 790 },
 	],
+	HISTORIC: '£0 a year if taxed as historic',
 	PRE_2001_LARGE_ENGINE: '£375 a year',
 	PRE_2001_SMALL_ENGINE: '£230 a year',
 };
@@ -41,23 +43,6 @@ const DATES = {
 };
 
 /**
- * Create registration date
- * @param {Object} ves data from DVSA MOT API
- * @param {Object} mot data from DVLA VES API
- * @returns {Date} registration date
- */
-function parseRegistrationDate(mot, ves) {
-	const dateString = mot?.registrationDate ?? (ves?.monthOfFirstRegistration && `${ves.monthOfFirstRegistration}-01`);
-
-	// can't calculate tax rates without registration date, so we return nothing
-	if (!dateString) return null;
-
-	// protect against malformed data - invalid dates detected with isNan
-	const parsedDate = new Date(dateString);
-	return isNaN(parsedDate.getTime()) ? null : parsedDate;
-}
-
-/**
  * Calculate VED cost
  * @param {Number} co2Emissions
  * @returns {string} VED cost
@@ -68,10 +53,22 @@ function getVedRate(co2Emissions) {
 }
 
 /**
+ * Check if a car is old enough for the historic tax class, which costs nothing but has to be applied for.
+ * It moves on every 1 April, to cars built before 1 January 40 years earlier.
+ * @param {number} buildYear year the car was built
+ * @returns {boolean} true if it qualifies
+ */
+function isHistoric(buildYear) {
+	const now = new Date();
+	const taxYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+	return buildYear < taxYear - 40;
+}
+
+/**
  * Create vehicle tax cost
- * @param {Object} ves data from DVSA MOT API
- * @param {Object} mot data from DVLA VES API
- * @returns {string} calculated tax cost
+ * @param {Object} ves data from DVLA VES API
+ * @param {Object} mot data from DVSA MOT API
+ * @returns {Object} calculated tax cost
  */
 function createTaxCost(ves, mot) {
 	if (ves?.typeApproval && ves.typeApproval !== 'M1') {
@@ -83,25 +80,27 @@ function createTaxCost(ves, mot) {
 	// no registrationDate, VED scheme incalculable
 	if (!registrationDate) return { taxCost: 'Unknown' };
 
+	// A car can't be built after it was registered, so that year is a safe fallback
+	if (isHistoric(ves?.yearOfManufacture || registrationDate.getFullYear())) return { taxCost: RATES.HISTORIC };
+
+	const isElectric = /^electric(ity)?$/i.test(ves?.fuelType || mot?.fuelType || '');
 	const co2Emissions = ves?.co2Emissions;
 	const engineCapacity = ves?.engineCapacity || mot?.engineSize;
 
 	// Post-2017: flat rate
 	if (!isBefore(registrationDate, DATES.CUTOFF_2017)) {
-		const vedECSDateThreshold = add(registrationDate, { years: 5 });
+		// The supplement lasts 5 years, from the second year of tax
+		const hasVedECS = isBefore(startOfDay(new Date()), add(registrationDate, { years: 6 }));
+		// EVs registered before the cutoff never pay it
+		const isExempt = isElectric && isBefore(registrationDate, DATES.CUTOFF_EV_ECS);
 
-		const hasVedECS = isBefore(startOfDay(new Date()), vedECSDateThreshold);
-		if (hasVedECS && /^electric(ity)?$/i.test(ves?.fuelType || mot?.fuelType || '')) {
-			// EVs registered before this date never pay the supplement
-			const isExempt = isBefore(registrationDate, DATES.CUTOFF_EV_ECS);
-			return { taxCost: isExempt ? RATES.POST_2017_FLAT : RATES.POST_2017_FLAT_ECS_EV };
-		}
-		return { taxCost: hasVedECS ? RATES.POST_2017_FLAT_ECS : RATES.POST_2017_FLAT };
+		if (!hasVedECS || isExempt) return { taxCost: RATES.POST_2017_FLAT };
+		return { taxCost: isElectric ? RATES.POST_2017_FLAT_ECS_EV : RATES.POST_2017_FLAT_ECS };
 	}
 
-	// Post-2001: co2 based
-	if (!isBefore(registrationDate, DATES.CUTOFF_2001) && co2Emissions) {
-		const rate = getVedRate(co2Emissions);
+	// Post-2001: co2 based. Only an EV really emits 0, as DVLA also sends 0 for imports with unknown emissions
+	if (!isBefore(registrationDate, DATES.CUTOFF_2001) && (co2Emissions || isElectric)) {
+		const rate = getVedRate(isElectric ? 0 : co2Emissions);
 		if (!rate) return { taxCost: 'Unknown' };
 
 		// Pre-2006: Band K cap
@@ -114,7 +113,7 @@ function createTaxCost(ves, mot) {
 
 	// Pre-2001 or grey import: engine capacity based
 	if (!engineCapacity) return { taxCost: 'Unknown' };
-	return { taxCost: engineCapacity >= 1549 ? RATES.PRE_2001_LARGE_ENGINE : RATES.PRE_2001_SMALL_ENGINE };
+	return { taxCost: engineCapacity > 1549 ? RATES.PRE_2001_LARGE_ENGINE : RATES.PRE_2001_SMALL_ENGINE };
 }
 
 export { createTaxCost, DATES, RATES };

@@ -71,6 +71,14 @@ const getLinks = (payload) =>
 		.filter((item) => item.type === ComponentType.OverflowMenu)
 		.flatMap((menu) => menu.groups.flatMap((group) => group.components.map(({ url }) => url)));
 
+const getChart = (payload) => getComponents(payload).find((component) => component.items).items[0].media.url;
+const openMileage = () => ({
+	user: { id: 'owner' },
+	customId: 'mileage',
+	deferUpdate: jest.fn(async () => {}),
+	editReply: jest.fn(async () => {}),
+});
+
 beforeEach(() => {
 	jest.clearAllMocks();
 	global.fetch = jest.fn(async () => ({
@@ -142,11 +150,50 @@ describe('reg pages', () => {
 	});
 
 	test('should show the chart on the mileage page', async () => {
+		const { collector, interaction, onCollect } = await runCommand();
+		// The chart is only requested when it is needed
+		expect(global.fetch).not.toHaveBeenCalled();
+		const click = openMileage();
+		await onCollect(click);
+		expect(click.deferUpdate).toHaveBeenCalledTimes(1);
+		expect(getChart(click.editReply.mock.lastCall[0])).toBe('https://chart.test/1');
+
+		await onCollect(openMileage());
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+
+		collector.emit('end');
+		expect(getChart(interaction.editReply.mock.lastCall[0])).toBe('https://chart.test/1');
+	});
+
+	test('should not replace a page that was opened while the chart was loading', async () => {
+		let respond;
+		global.fetch = jest.fn(() => new Promise((resolve) => (respond = resolve)));
 		const { onCollect } = await runCommand();
+		const click = openMileage();
+		const loading = onCollect(click);
 		const update = jest.fn(async () => {});
-		await onCollect({ user: { id: 'owner' }, customId: 'mileage', update });
-		const gallery = getComponents(update.mock.lastCall[0]).find((component) => component.items);
-		expect(gallery.items[0].media.url).toBe('https://chart.test/1');
+		await onCollect({ user: { id: 'owner' }, customId: 'mot', update });
+		respond({ ok: false });
+		await loading;
+		expect(update).toHaveBeenCalledTimes(1);
+		expect(click.editReply).not.toHaveBeenCalled();
+	});
+
+	test('should render every page when the APIs send malformed data', async () => {
+		const ves = {
+			taxDueDate: 'x',
+			motStatus: 'Valid',
+			motExpiryDate: 'x',
+			dateOfLastV5CIssued: 'x',
+			monthOfFirstRegistration: 'x',
+		};
+		const motTests = [{ completedDate: 'x', odometerValue: '1', defects: [{ type: 'MAJOR' }] }, {}];
+		fetchVehicleData.mockResolvedValue({ data: { ves, mot: { motTests, registrationDate: 'x' } }, failed: [] });
+		const { interaction, onCollect } = await runCommand();
+		expect(getText(interaction.editReply.mock.lastCall[0])).toContain('**Tax**');
+		await onCollect({ user: { id: 'owner' }, customId: 'mot', update: async () => {} });
+		await onCollect(openMileage());
+		expect(logger.error).not.toHaveBeenCalled();
 	});
 
 	test('should have no buttons when there is only one page', async () => {

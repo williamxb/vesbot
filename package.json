@@ -11,7 +11,8 @@
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch",
     "test:coverage": "NODE_OPTIONS=--experimental-vm-modules jest --coverage",
-    "test:ci": "NODE_OPTIONS=--experimental-vm-modules jest --ci --reporters=default --reporters=jest-junit"
+    "test:ci": "NODE_OPTIONS=--experimental-vm-modules jest --ci --reporters=default --reporters=jest-junit",
+    "start": "node index.js"
   },
   "keywords": [],
   "author": "Will K <will@wknight.dev>",
@@ -42,5 +43,8 @@
   },
   "optionalDependencies": {
     "bufferutil": "^4.3.0"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

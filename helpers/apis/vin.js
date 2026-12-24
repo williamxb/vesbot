@@ -40,7 +40,7 @@ async function fetchVIN(registration) {
 
 	// yes,    HTTP/1.1 200 OK
 	// but     {"status": "error"}
-	if (data?.status == 'error') {
+	if (data?.status === 'error') {
 		throw new Error(data.key);
 	}
 

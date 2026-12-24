@@ -1,16 +1,4 @@
-/**
- * Convert string to TitleCase
- * @param {string} str string to TitleCase
- * @returns TitleCase string
- */
-function toTitleCase(str) {
-	if (!str) return '';
-	return str
-		.toLowerCase()
-		.split(' ')
-		.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-		.join(' ');
-}
+import { toTitleCase } from '#helpers/formatting/toTitleCase.js';
 
 /**
  * Create vehicle powertrain details

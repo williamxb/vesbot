@@ -1,34 +1,6 @@
 import { isBefore, startOfDay } from 'date-fns';
-
-/**
- * Convert string to TitleCase
- * @param {string} str string to TitleCase
- * @returns TitleCase string
- */
-function toTitleCase(str) {
-	return str
-		.toLowerCase()
-		.split(' ')
-		.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-		.join(' ');
-}
-
-/**
- * Create registration date
- * @param {Object} ves data from DVSA MOT API
- * @param {Object} mot data from DVLA VES API
- * @returns {Date} registration date
- */
-function parseRegistrationDate(mot, ves) {
-	const dateString = mot?.registrationDate ?? (ves?.monthOfFirstRegistration && `${ves.monthOfFirstRegistration}-01`);
-
-	// no data, nothing to return
-	if (!dateString) return null;
-
-	// protect against malforced data - invalid dates detected with isNan
-	const parsedDate = new Date(dateString);
-	return isNaN(parsedDate.getTime()) ? null : parsedDate;
-}
+import { parseRegistrationDate } from '#helpers/formatting/parseRegistrationDate.js';
+import { toTitleCase } from '#helpers/formatting/toTitleCase.js';
 
 /**
  * Estimate LEZ compliance
@@ -43,7 +15,7 @@ function createLEZCompliance(data) {
 	const fuelType = toTitleCase(data?.ves?.fuelType || data?.mot?.fuelType);
 
 	// electric/hybrid assumed to be compliant
-	if (fuelType === 'Electricity' || fuelType === 'Hybrid Electric') {
+	if (['Electricity', 'Electric', 'Hybrid Electric'].includes(fuelType)) {
 		if (fuelType === 'Hybrid Electric') return { lezTitle: '✅ LEZ', lezStatus: `Hybrid\nCompliant` };
 		return { lezTitle: '✅ LEZ', lezStatus: `EV\nCompliant` };
 	}

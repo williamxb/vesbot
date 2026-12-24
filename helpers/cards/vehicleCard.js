@@ -227,27 +227,25 @@ function createVehicleCard(vehicle) {
 		}
 	};
 
-	const addMileage = (container) => {
+	const addMileage = (container, chartUrl) => {
 		addText(container, [
 			`**${vehicle.lastMileage}** at the last test, ${discordDate(vehicle.lastMileageDate, 'R')}`,
 			vehicle.averageMileage && capitalise(vehicle.averageMileage),
 			vehicle.mileageWarning,
 		]);
-		if (vehicle.mileageGraphUrl) {
+		if (chartUrl) {
 			container.addMediaGalleryComponents((gallery) =>
-				gallery.addItems((item) =>
-					item.setURL(vehicle.mileageGraphUrl).setDescription('Line chart of the mileage at each MOT test'),
-				),
+				gallery.addItems((item) => item.setURL(chartUrl).setDescription('Line chart of the mileage at each MOT test')),
 			);
 		}
 	};
 
 	/**
 	 * Render a page of the card
-	 * @param {Object} view page name, and whether the controls have expired
+	 * @param {Object} view page name, whether the controls have expired, and the chart for the mileage page
 	 * @returns {Object} message payload
 	 */
-	const render = ({ page = 'overview', expired = false } = {}) => {
+	const render = ({ page = 'overview', expired = false, chartUrl = null } = {}) => {
 		const container = new ContainerBuilder()
 			.setAccentColor(vehicle.accentColour)
 			.addTextDisplayComponents((text) =>
@@ -257,7 +255,7 @@ function createVehicleCard(vehicle) {
 			);
 
 		if (page === 'mot') addMot(container);
-		else if (page === 'mileage') addMileage(container);
+		else if (page === 'mileage') addMileage(container, chartUrl);
 		else addOverview(container, expired);
 
 		if (expired && pages.length > 1) {

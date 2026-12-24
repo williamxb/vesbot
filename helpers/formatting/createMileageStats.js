@@ -1,10 +1,5 @@
-import logger from '#helpers/logger.js';
-import { requestTimeout } from '#helpers/requestTimeout.js';
-
 const KM_TO_MILES = 0.621371;
 const MS_PER_YEAR = 1000 * 60 * 60 * 24 * 365.25;
-// Discord rejects media URLs longer than this
-const MAX_URL_LENGTH = 2048;
 
 const formatNumber = (number) => new Intl.NumberFormat('en-GB').format(number);
 
@@ -97,40 +92,11 @@ function createChartConfig(readings, dropIndex) {
 }
 
 /**
- * Get an image URL for a chart
- * @param {Object} chart Chart.js 2 config
- * @returns {Promise<string|null>} image URL, or null if none fits in a Discord message
- */
-async function createChartUrl(chart) {
-	const size = { width: 600, height: 300, backgroundColor: 'rgb(36,36,41)' };
-
-	try {
-		const response = await fetch('https://quickchart.io/chart/create', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ chart, ...size }),
-			signal: requestTimeout(),
-		});
-		if (response.ok) {
-			const data = await response.json();
-			if (data.success && data.url) return data.url;
-		}
-	} catch (error) {
-		logger.error('QuickChart API error', { error: error.stack });
-	}
-
-	// Single quotes are not percent-encoded, which makes the URL about a third shorter
-	const compact = JSON.stringify(chart).replaceAll('"', "'");
-	const url = `https://quickchart.io/chart?bkg=${size.backgroundColor}&w=${size.width}&h=${size.height}&c=${encodeURIComponent(compact)}`;
-	return url.length <= MAX_URL_LENGTH ? url : null;
-}
-
-/**
- * Create mileage summary and chart
+ * Create mileage summary
  * @param {Array} motTests motTests from MOT API
- * @returns {Promise<Object>} last reading, yearly average, drop warning and chart URL, each null if unavailable
+ * @returns {Object} last reading, yearly average, drop warning and chart config, each null if unavailable
  */
-async function createMileageStats(motTests) {
+function createMileageStats(motTests) {
 	const readings = (motTests || [])
 		.map((test) => {
 			const value = parseInt(test.odometerValue, 10);
@@ -150,7 +116,7 @@ async function createMileageStats(motTests) {
 			lastMileageDate: null,
 			averageMileage: null,
 			mileageWarning: null,
-			mileageGraphUrl: null,
+			mileageChart: null,
 		};
 	}
 
@@ -180,7 +146,7 @@ async function createMileageStats(motTests) {
 		lastMileageDate: newest.date,
 		averageMileage,
 		mileageWarning,
-		mileageGraphUrl: await createChartUrl(createChartConfig(readings, dropIndex)),
+		mileageChart: createChartConfig(readings, dropIndex),
 	};
 }
 

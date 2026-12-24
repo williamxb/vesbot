@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { createTaxCost, RATES } from '#helpers/formatting/createTaxCost.js';
 
 /**
@@ -353,7 +354,7 @@ describe('createTaxCost', () => {
 			expect(result).toStrictEqual({ taxCost: 'Unknown' });
 		});
 
-		test('should return correct cost for >= 1549cc ', () => {
+		test('should return correct cost for > 1549cc ', () => {
 			const ves = {
 				engineCapacity: 2999,
 				monthOfFirstRegistration: '1999-09',
@@ -366,7 +367,7 @@ describe('createTaxCost', () => {
 			expect(result).toStrictEqual({ taxCost: RATES.PRE_2001_LARGE_ENGINE });
 		});
 
-		test('should return correct cost for < 1548cc ', () => {
+		test('should return correct cost for <= 1549cc ', () => {
 			const ves = {
 				engineCapacity: 999,
 				monthOfFirstRegistration: '1999-09',
@@ -454,5 +455,42 @@ describe('createTaxCost', () => {
 				expect(result).toStrictEqual({ taxCost: RATES.PRE_2001_SMALL_ENGINE });
 			});
 		});
+	});
+});
+
+describe('tax rules by date and fuel', () => {
+	beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-24') }));
+	afterEach(() => jest.useRealTimers());
+
+	test.each([
+		['EV from 2014', { fuelType: 'ELECTRICITY', co2Emissions: 0, monthOfFirstRegistration: '2014-05' }, '£20 a year'],
+		['small engine limit', { engineCapacity: 1549, monthOfFirstRegistration: '1999-09' }, RATES.PRE_2001_SMALL_ENGINE],
+		[
+			'over the small engine limit',
+			{ engineCapacity: 1550, monthOfFirstRegistration: '1999-09' },
+			RATES.PRE_2001_LARGE_ENGINE,
+		],
+		['sixth year', { fuelType: 'PETROL', monthOfFirstRegistration: '2021-07' }, RATES.POST_2017_FLAT_ECS],
+		['seventh year', { fuelType: 'PETROL', monthOfFirstRegistration: '2020-11' }, RATES.POST_2017_FLAT],
+		[
+			'built in 1985',
+			{ yearOfManufacture: 1985, engineCapacity: 1300, monthOfFirstRegistration: '1986-02' },
+			RATES.HISTORIC,
+		],
+		[
+			'built in 1986',
+			{ yearOfManufacture: 1986, engineCapacity: 1300, monthOfFirstRegistration: '1986-02' },
+			RATES.PRE_2001_SMALL_ENGINE,
+		],
+	])('should handle %s', (_, ves, taxCost) => {
+		expect(createTaxCost(ves)).toStrictEqual({ taxCost });
+	});
+
+	test('should move the historic limit on 1 April', () => {
+		const ves = { yearOfManufacture: 1985, engineCapacity: 1300, monthOfFirstRegistration: '1985-06' };
+		jest.setSystemTime(new Date('2026-03-31T12:00:00Z'));
+		expect(createTaxCost(ves)).toStrictEqual({ taxCost: RATES.PRE_2001_SMALL_ENGINE });
+		jest.setSystemTime(new Date('2026-04-01T12:00:00Z'));
+		expect(createTaxCost(ves)).toStrictEqual({ taxCost: RATES.HISTORIC });
 	});
 });

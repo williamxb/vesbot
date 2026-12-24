@@ -34,8 +34,8 @@ describe('createVehicleStatus', () => {
 			expect(result).toStrictEqual({ year: '1951 ' });
 		});
 
-		test('should get year from vin.plate_lookup.year', () => {
-			const vehicle = { vin: { plate_lookup: { year: '1951' } } };
+		test('should get year from vin.year', () => {
+			const vehicle = { vin: { year: '1951' } };
 			const result = createVehicleYear(vehicle);
 			expect(result).toStrictEqual({ year: '1951 ' });
 		});

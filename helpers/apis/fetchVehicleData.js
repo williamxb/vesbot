@@ -9,9 +9,13 @@ import config from '#helpers/config.js';
 import logger from '#helpers/logger.js';
 import { notify } from '#helpers/notify.js';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 let cache = null;
 if (config.cache.enabled) {
-	cache = new Keyv(new KeyvSqlite(config.cache.uri), { ttl: config.cache.ttlDays * 24 * 60 * 60 * 1000 });
+	cache = new Keyv(new KeyvSqlite({ uri: config.cache.uri, clearExpiredInterval: DAY_MS }), {
+		ttl: config.cache.ttlDays * DAY_MS,
+	});
 	cache.on('error', (err) => logger.error('Cache connection error', { error: err.message }));
 }
 
@@ -83,7 +87,8 @@ async function fetchVehicleData(registration) {
 		results = await Promise.allSettled(tasks.map((t) => t.promise));
 	results.forEach((result, i) => {
 		const apiName = tasks[i].name;
-		result.status === 'fulfilled' ? (successful[apiName] = result.value) : (failed[apiName] = result.reason.toString());
+		if (result.status === 'fulfilled') successful[apiName] = result.value;
+		else failed[apiName] = result.reason.toString();
 	});
 
 	const errorArray = Object.keys(failed);
