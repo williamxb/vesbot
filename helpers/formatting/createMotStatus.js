@@ -1,4 +1,5 @@
-import { describeExpiry, discordDate } from '#helpers/formatting/discordDate.js';
+import { daysUntil, describeExpiry, discordDate } from '#helpers/formatting/discordDate.js';
+import { isFailedTest } from '#helpers/mot.js';
 
 /**
  * Describe an expiry date of an MOT
@@ -21,8 +22,9 @@ function createMotStatus(ves, mot) {
 	const firstDue = discordDate(mot?.motTestDueDate);
 	const isFirstDue = firstDue && new Date(mot.motTestDueDate) > new Date();
 
-	// DVLA has no details of HGV tests, and can be unavailable, but the MOT history might have them
+	// DVLA has no details of tests on lorries and buses, and can be unavailable, but the MOT history might have them
 	const [latestExpiry] = (mot?.motTests || [])
+		.filter((test) => !isFailedTest(test))
 		.map((test) => test.expiryDate)
 		.filter(Boolean)
 		.sort()
@@ -50,6 +52,12 @@ function createMotStatus(ves, mot) {
 	if (!['Valid', 'Not valid'].includes(ves?.motStatus)) {
 		if (isFirstDue) return { motStatus: `✅ **MOT** not needed until ${firstDue}` };
 		return { motStatus: historyStatus ?? '❔ **MOT** status unknown' };
+	}
+
+	// Newer tests can be missing from DVLA. A valid MOT is only replaced by one that is valid for longer
+	const isNewer = latestExpiry > (ves.motExpiryDate || '');
+	if (historyStatus && isNewer && (ves.motStatus === 'Not valid' || daysUntil(latestExpiry) >= 0)) {
+		return { motStatus: historyStatus };
 	}
 
 	const expiry = describeExpiry(ves.motExpiryDate);

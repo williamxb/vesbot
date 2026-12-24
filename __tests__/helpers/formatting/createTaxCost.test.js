@@ -31,10 +31,17 @@ describe('createTaxCost', () => {
 		[{ typeApproval: 'N3' }, "can't calculate HGV rates"],
 		[{ wheelplan: '3 AXLE + 3 AXLE ARTIC', revenueWeight: 44000 }, "can't calculate HGV rates"],
 		[{ wheelplan: '2 AXLE RIGID BODY', revenueWeight: 7500 }, "can't calculate HGV rates"],
-		[{ typeApproval: 'M3', revenueWeight: 18000 }, 'Cannot calculate'],
+		[{ typeApproval: 'M3', revenueWeight: 18000 }, "can't calculate bus rates"],
+		[{ typeApproval: 'O4' }, 'Cannot calculate'],
 		[{ wheelplan: 'NON STANDARD' }, 'Cannot calculate'],
 	])('should not use car rates for %j', (ves, taxCost) => {
 		expect(createTaxCost({ ...ves, monthOfFirstRegistration: '1994-05' })).toStrictEqual({ taxCost });
+	});
+
+	test('should not use car rates for vehicles with commercial tests', () => {
+		const ves = { wheelplan: '2 AXLE RIGID BODY', engineCapacity: 5100, monthOfFirstRegistration: '2016-07' };
+		const taxCost = "can't calculate commercial vehicle rates";
+		expect(createTaxCost(ves, { motTests: [{ dataSource: 'CVS' }] })).toStrictEqual({ taxCost });
 	});
 
 	test('should use car rates for older cars without typeApproval', () => {

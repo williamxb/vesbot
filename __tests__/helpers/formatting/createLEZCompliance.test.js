@@ -179,3 +179,19 @@ test.each([
 	const ves = { fuelType: 'DIESEL', typeApproval: 'N3', monthOfFirstRegistration };
 	expect(createLEZCompliance({ ves }).lezTitle).toBe(lezTitle);
 });
+
+test.each([
+	['EURO 6 AR', 'Euro 6 Diesel\nCompliant'],
+	['EURO VI', 'Euro 6 Diesel\nCompliant'],
+	['EURO V', 'Euro 5 Diesel\nNon-compliant'],
+])('should read the Euro status %s', (euroStatus, lezStatus) => {
+	expect(createLEZCompliance({ ves: { fuelType: 'DIESEL', euroStatus } }).lezStatus).toBe(lezStatus);
+});
+
+test.each([
+	['large bus', { typeApproval: 'M3' }, {}],
+	['coach with commercial tests', {}, { motTests: [{ dataSource: 'CVS' }] }],
+])('should use the heavy vehicle dates of Euro 6 for a %s', (_, ves, mot) => {
+	const data = { ves: { ...ves, fuelType: 'DIESEL', monthOfFirstRegistration: '2016-07' }, mot };
+	expect(createLEZCompliance(data).lezTitle).toBe('✅ LEZ');
+});

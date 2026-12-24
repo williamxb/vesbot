@@ -73,7 +73,7 @@ function isHistoric(buildYear) {
  * @returns {Object} calculated tax cost
  */
 function createTaxCost(ves, mot) {
-	const vehicleType = getVehicleType(ves);
+	const vehicleType = getVehicleType(ves, mot);
 	if (vehicleType === 'other') return { taxCost: 'Cannot calculate' };
 	if (vehicleType !== 'car') return { taxCost: `can't calculate ${vehicleType} rates` };
 

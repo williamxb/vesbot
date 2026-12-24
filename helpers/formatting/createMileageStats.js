@@ -1,5 +1,7 @@
 const KM_TO_MILES = 0.621371;
 const MS_PER_YEAR = 1000 * 60 * 60 * 24 * 365.25;
+// More than a lorry can do, so a rise this fast is a typing error
+const MAX_MILES_PER_YEAR = 200000;
 
 const formatNumber = (number) => new Intl.NumberFormat('en-GB').format(number);
 
@@ -11,7 +13,8 @@ const formatNumber = (number) => new Intl.NumberFormat('en-GB').format(number);
 function formatReading(test) {
 	const value = parseInt(test.odometerValue, 10);
 	if (Number.isNaN(value)) return null;
-	return `${formatNumber(value)} ${test.odometerUnit === 'KM' ? 'km' : 'mi'}`;
+	const unit = { KM: ' km', MI: ' mi' }[test.odometerUnit] ?? '';
+	return formatNumber(value) + unit;
 }
 
 /**
@@ -25,19 +28,35 @@ function toMiles(test) {
 }
 
 /**
- * Correct a unit that was mistyped at one test, which would look like a mileage drop.
- * It is only changed if the tests before and after it both use the other unit, and the reading then fits between them.
+ * Fill in a missing unit, and correct one that was mistyped at one test, which would look like a mileage drop.
+ * It is only corrected if the tests before and after it both use the other unit, and the reading then fits between them.
  * @param {Array} tests MOT tests with a reading, sorted oldest to newest
  * @returns {Array} tests with corrected units
  */
 function correctUnits(tests) {
 	return tests.map((test, i) => {
 		const [before, after] = [tests[i - 1], tests[i + 1]];
+		if (!test.odometerUnit) return { ...test, odometerUnit: (before ?? after)?.odometerUnit };
 		if (!before || !after || before.odometerUnit !== after.odometerUnit) return test;
 		const corrected = { ...test, odometerUnit: before.odometerUnit };
 		const fits = (reading) => toMiles(before) <= toMiles(reading) && toMiles(reading) <= toMiles(after);
 		return !fits(test) && fits(corrected) ? corrected : test;
 	});
+}
+
+/**
+ * Check if a reading is a typing error: it's impossibly high, and the one after it carries on from the one before it.
+ * A normal rise followed by a fall is not one, as that could be clocking.
+ * @param {Object} reading reading to check
+ * @param {number} i its position
+ * @param {Array} readings readings sorted oldest to newest
+ * @returns {boolean} true if the reading does not fit
+ */
+function isOdd({ date, miles }, i, readings) {
+	const [before, after] = [readings[i - 1], readings[i + 1]];
+	if (!before || !after || after.miles < before.miles) return false;
+	const possibleRise = Math.max(1000, (MAX_MILES_PER_YEAR * (date - before.date)) / MS_PER_YEAR);
+	return miles > after.miles + 1000 && miles - before.miles > possibleRise;
 }
 
 /**
@@ -139,12 +158,15 @@ function createMileageStats(motTests, dateNew = null) {
 	const tests = (motTests || [])
 		.filter((test) => formatReading(test) !== null)
 		.sort((a, b) => new Date(a.completedDate) - new Date(b.completedDate));
-	const readings = correctUnits(tests).map((test) => ({
+	const allReadings = correctUnits(tests).map((test, i) => ({
 		date: new Date(test.completedDate),
 		miles: toMiles(test),
 		text: formatReading(test),
 		failed: test.testResult === 'FAILED',
+		isUnitCorrected: Boolean(tests[i].odometerUnit) && tests[i].odometerUnit !== test.odometerUnit,
 	}));
+	const oddReadings = allReadings.filter(isOdd);
+	const readings = allReadings.filter((reading) => !oddReadings.includes(reading));
 
 	if (readings.length === 0) {
 		return {
@@ -163,16 +185,17 @@ function createMileageStats(motTests, dateNew = null) {
 	// The first MOT is usually after 3 years, so without this those years would be missing
 	const start = dateNew && dateNew < oldest.date ? { date: dateNew, miles: 0 } : null;
 
-	let mileageWarning = null;
+	const warnings = [];
 	let averageMileage = null;
 
 	if (dropIndex !== -1) {
 		const before = readings[dropIndex - 1];
 		const after = readings[dropIndex];
-		mileageWarning =
+		warnings.push(
 			`**⚠️ Mileage dropped by ${formatNumber(before.miles - after.miles)}**\n` +
-			`${before.text} in ${before.date.getUTCFullYear()}, then ${after.text} in ${after.date.getUTCFullYear()}. ` +
-			'It may be clocked, or a test entry may be wrong.';
+				`${before.text} in ${before.date.getUTCFullYear()}, then ${after.text} in ${after.date.getUTCFullYear()}. ` +
+				'It may be clocked, or a test entry may be wrong.',
+		);
 	} else {
 		// An average across a drop would be meaningless
 		const from = start ?? oldest;
@@ -181,14 +204,24 @@ function createMileageStats(motTests, dateNew = null) {
 		if (years >= 0.9 && average > 0) averageMileage = `about ${formatNumber(average)} mi a year`;
 	}
 
+	for (const { date, text } of oddReadings) {
+		warnings.push(
+			`**⚠️ Odd mileage in ${date.getUTCFullYear()}**\n${text} doesn't fit the tests before and after it, so it's probably a typing error.`,
+		);
+	}
+
 	return {
 		lastMileage: newest.text,
 		lastMileageDate: newest.date,
 		averageMileage,
-		mileageWarning,
+		mileageWarning: warnings.join('\n\n') || null,
 		mileageChart: createChartConfig(readings, dropIndex, start),
-		mileageReadings: readings
-			.map(({ date, text, failed }, i) => ({ date, text, failed, dropped: i === dropIndex }))
+		mileageReadings: allReadings
+			.map((reading) => ({
+				...reading,
+				dropped: dropIndex !== -1 && reading === readings[dropIndex],
+				odd: oddReadings.includes(reading),
+			}))
 			.reverse(),
 	};
 }

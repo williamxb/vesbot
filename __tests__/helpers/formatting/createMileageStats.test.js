@@ -101,6 +101,44 @@ describe('createMileageStats', () => {
 		expect(drop.mileageWarning).toContain('then 20,000 mi in 2022');
 	});
 
+	test('leaves out a reading with an impossible jump', () => {
+		const result = createMileageStats([
+			reading('2020-07-01', '94000'),
+			reading('2021-06-22', '104000'),
+			reading('2021-07-19', '350000'),
+			reading('2022-07-01', '114000'),
+		]);
+		expect(result.mileageWarning).toContain('**⚠️ Odd mileage in 2021**');
+		expect(result.mileageWarning).not.toContain('dropped');
+		expect(result.averageMileage).toBe('about 10,000 mi a year');
+		expect(result.mileageReadings.map(({ odd }) => odd)).toStrictEqual([false, true, false, false]);
+		expect(result.mileageChart.data.datasets[0].data).toHaveLength(3);
+	});
+
+	test('still warns of a drop that later readings overtake', () => {
+		const result = createMileageStats([
+			reading('2020-01-01', '90000'),
+			reading('2021-01-01', '40000'),
+			reading('2022-01-01', '95000'),
+		]);
+		expect(result.mileageWarning).toContain('Mileage dropped by 50,000');
+	});
+
+	test('still warns of a drop after a normal rise', () => {
+		const result = createMileageStats([
+			reading('2020-01-01', '90000'),
+			reading('2021-01-01', '110000'),
+			reading('2022-01-01', '95000'),
+		]);
+		expect(result.mileageWarning).toContain('Mileage dropped by 15,000');
+	});
+
+	test('fills in a missing unit from the next test', () => {
+		const tests = [reading('2018-04-13', '96232', null), reading('2019-05-17', '158202', 'KM')];
+		expect(createMileageStats(tests).mileageReadings[1]).toMatchObject({ text: '96,232 km', isUnitCorrected: false });
+		expect(createMileageStats(tests.slice(0, 1)).lastMileage).toBe('96,232');
+	});
+
 	test('ignores small typing errors', () => {
 		const result = createMileageStats([reading('2022-01-01', '100000'), reading('2023-01-01', '99500')]);
 		expect(result.mileageWarning).toBeNull();

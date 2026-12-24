@@ -169,6 +169,16 @@ describe('createMotStatus', () => {
 		expect(createMotStatus(ves, {})).toStrictEqual({ motStatus: '⚠️ **MOT** no history held by DVLA' });
 	});
 
+	test('should prefer a newer pass from the MOT history', () => {
+		const status = (ves, ...motTests) => createMotStatus(ves, { motTests }).motStatus;
+		const pass = { expiryDate: '2025-12-26', testResult: 'PASSED' };
+		const old = { motStatus: 'Not valid', motExpiryDate: '2022-07-18' };
+		expect(status(old, pass)).toBe('✅ **MOT** until <t:1766750400:D>');
+		expect(status(old, { ...pass, testResult: 'FAILED' })).toBe('❌ **MOT** expired <t:1658145600:D>');
+		expect(status({ motStatus: 'Valid', motExpiryDate: '2026-07-18' }, pass)).toBe('✅ **MOT** until <t:1784376000:D>');
+		expect(status({ motStatus: 'Valid' }, { expiryDate: '2024-11-23' })).toBe('✅ **MOT** valid, expiry unknown');
+	});
+
 	test('should add relative time in the last 30 days', () => {
 		const ves = { motStatus: 'Valid', motExpiryDate: '2025-10-27' };
 		expect(createMotStatus(ves).motStatus).toBe('✅ **MOT** until <t:1761566400:D> (<t:1761566400:R>)');

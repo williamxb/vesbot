@@ -1,7 +1,19 @@
 import { isBefore, startOfDay } from 'date-fns';
-import { getVehicleType } from '#helpers/formatting/getVehicleType.js';
+import { isHeavyVehicle } from '#helpers/formatting/getVehicleType.js';
 import { parseRegistrationDate } from '#helpers/formatting/parseRegistrationDate.js';
 import { toTitleCase } from '#helpers/formatting/toTitleCase.js';
+
+/**
+ * Format a Euro status, which can have no space, a suffix such as 'EURO 6 AR', or Roman numerals for heavy vehicles
+ * @param {string} euroStatus Euro status from any API
+ * @returns {string} Euro status, such as Euro 6
+ */
+function formatEuroStatus(euroStatus) {
+	const [, number] = euroStatus.match(/^EURO\s*(\d|[IV]+)/i) || [];
+	if (!number) return toTitleCase(euroStatus);
+	const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'].indexOf(number.toUpperCase());
+	return `Euro ${roman === -1 ? number : roman + 1}`;
+}
 
 /**
  * Estimate LEZ compliance
@@ -24,8 +36,7 @@ function createLEZCompliance(data) {
 	// Use EURO API to calculate LEZ compliance
 	const knownEuroStatus = data?.euro?.euroStatus !== 'None' && data?.euro?.euroStatus;
 	if (knownEuroStatus || data?.ves?.euroStatus) {
-		// DVLA writes it with or without a space
-		const euroStatus = toTitleCase((knownEuroStatus || data.ves.euroStatus).replace(/^EURO\s*/i, 'EURO '));
+		const euroStatus = formatEuroStatus(knownEuroStatus || data.ves.euroStatus);
 
 		// petrol - Euro 4 and later are compliant
 		if (fuelType === 'Petrol') {
@@ -57,8 +68,8 @@ function createLEZCompliance(data) {
 	// vehicle manufactured between introduction and enforcement MAY still be compliant
 	const CUTOFF_Euro4Introduced = startOfDay(new Date('2005-01-01'));
 	const CUTOFF_Euro4Mandatory = startOfDay(new Date('2006-01-01'));
-	// Euro 6 came earlier for HGVs, where it is written Euro VI
-	const isHgv = getVehicleType(data?.ves) === 'HGV';
+	// Euro 6 came earlier for heavy vehicles, where it is written Euro VI
+	const isHgv = isHeavyVehicle(data?.ves, data?.mot);
 	const CUTOFF_Euro6Introduced = startOfDay(new Date(isHgv ? '2012-12-31' : '2015-09-01'));
 	const CUTOFF_Euro6Mandatory = startOfDay(new Date(isHgv ? '2013-12-31' : '2016-09-01'));
 

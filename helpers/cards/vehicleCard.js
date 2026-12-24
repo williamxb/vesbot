@@ -160,8 +160,15 @@ function createMotWarning(test) {
 function createReadingList(readings) {
 	const lines = readings
 		.slice(0, MAX_LISTED_READINGS)
-		.map(({ date, text, failed, dropped }) =>
-			[`- ${formatShortDate(date)}`, text, failed && '❌ Failed test', dropped && '⚠️ Mileage dropped']
+		.map(({ date, text, failed, dropped, odd, isUnitCorrected }) =>
+			[
+				`- ${formatShortDate(date)}`,
+				text,
+				isUnitCorrected && 'unit corrected',
+				failed && '❌ Failed test',
+				dropped && '⚠️ Mileage dropped',
+				odd && '⚠️ Probably a typing error',
+			]
 				.filter(Boolean)
 				.join(' · '),
 		);
