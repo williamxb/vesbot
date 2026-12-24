@@ -1,4 +1,5 @@
 import logger from '#helpers/logger.js';
+import { requestTimeout } from '#helpers/requestTimeout.js';
 
 class TokenManager {
   constructor(authConfig) {
@@ -35,7 +36,8 @@ class TokenManager {
           'accept': 'application/json, text/plain, */*',
           'content-type': 'application/json;charset=UTF-8'
         },
-        body: JSON.stringify(this.credentials)
+        body: JSON.stringify(this.credentials),
+        signal: requestTimeout()
       });
 
       if (!response.ok) {
@@ -44,6 +46,7 @@ class TokenManager {
 
       const data = await response.json();
       this.token = data.token.token;
+      this.tokenExpiry = this.extractExpiry(data.token);
       
       return this.token;
     } catch (error) {
@@ -86,7 +89,7 @@ class TokenManager {
       'Authorization': `Bearer ${token}`
     };
 
-    let response = await fetch(url, { ...options, headers });
+    let response = await fetch(url, { ...options, headers, signal: requestTimeout() });
 
     // Retry once on 401
     if (response.status === 401 && !options._retry) {
@@ -96,6 +99,7 @@ class TokenManager {
       response = await fetch(url, { 
         ...options, 
         headers,
+        signal: requestTimeout(),
         _retry: true 
       });
     }

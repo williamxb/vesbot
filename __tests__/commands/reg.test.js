@@ -6,6 +6,8 @@ const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const fetchVehicleData = jest.fn();
 jest.unstable_mockModule('#helpers/logger.js', () => ({ default: logger }));
 jest.unstable_mockModule('#helpers/apis/fetchVehicleData.js', () => ({ fetchVehicleData }));
+const startCooldown = jest.fn(() => true);
+jest.unstable_mockModule('#helpers/cooldown.js', () => ({ startCooldown }));
 
 const { default: reg } = await import('../../commands/reg/reg.js');
 
@@ -212,5 +214,20 @@ describe('reg buttons', () => {
 		expect(getText(payload)).toContain('**Last V5C**');
 		expect(getText(payload)).toContain('Run the command again');
 		expect(getControls(payload)).toStrictEqual([]);
+	});
+});
+
+describe('reg cooldown', () => {
+	test('should answer privately without calling the APIs during a cooldown', async () => {
+		startCooldown.mockReturnValueOnce(false);
+		const { interaction } = await runCommand();
+		expect(fetchVehicleData).not.toHaveBeenCalled();
+		expect(interaction.deferReply).not.toHaveBeenCalled();
+		expect(interaction.reply.mock.lastCall[0].flags & MessageFlags.Ephemeral).toBeTruthy();
+	});
+
+	test('should not start a cooldown for an invalid registration', async () => {
+		await runCommand('nonsense!');
+		expect(startCooldown).not.toHaveBeenCalled();
 	});
 });

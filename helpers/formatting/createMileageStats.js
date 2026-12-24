@@ -1,4 +1,5 @@
 import logger from '#helpers/logger.js';
+import { requestTimeout } from '#helpers/requestTimeout.js';
 
 const KM_TO_MILES = 0.621371;
 const MS_PER_YEAR = 1000 * 60 * 60 * 24 * 365.25;
@@ -105,6 +106,7 @@ async function createChartUrl(chart) {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ chart, ...size }),
+			signal: requestTimeout(),
 		});
 		if (response.ok) {
 			const data = await response.json();

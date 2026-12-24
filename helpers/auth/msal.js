@@ -1,5 +1,6 @@
 import * as msal from '@azure/msal-node';
 import appConfig from '#helpers/config.js';
+import { requestTimeout } from '#helpers/requestTimeout.js';
 
 const config = {
 	auth: {
@@ -19,7 +20,12 @@ let cca = null;
 async function getAccessToken() {
 	cca ??= new msal.ConfidentialClientApplication(config);
 	const tokenRequest = { scopes: [appConfig.apis.mot.scope] };
-	const response = await cca.acquireTokenByClientCredential(tokenRequest);
+	// MSAL has no timeout option for token requests
+	const signal = requestTimeout();
+	const timedOut = new Promise((_, reject) => {
+		signal.addEventListener('abort', () => reject(signal.reason));
+	});
+	const response = await Promise.race([cca.acquireTokenByClientCredential(tokenRequest), timedOut]);
 	return response.accessToken;
 }
 

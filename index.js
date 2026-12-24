@@ -3,6 +3,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 // Require the necessary discord.js classes
 import { Client, Collection, Events, GatewayIntentBits } from 'discord.js';
+import { closeCache } from '#helpers/apis/fetchVehicleData.js';
+import { createErrorCard } from '#helpers/cards/errorCard.js';
 import config from '#helpers/config.js';
 import logger from '#helpers/logger.js';
 
@@ -61,11 +63,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
 		});
 		// The interaction may have expired, so reporting the error can fail too
 		try {
+			const errorCard = createErrorCard('Something went wrong', 'Try again in a few minutes.');
 			if (interaction.replied || interaction.deferred) {
-				// await interaction.followUp({ content: "There was an error while executing this command!" });
-				await interaction.followUp({ content: error.toString() });
+				// A deferred reply is public, so remove it to show the error privately
+				if (!interaction.replied) await interaction.deleteReply();
+				await interaction.followUp(errorCard);
 			} else {
-				await interaction.reply({ content: error.toString() });
+				await interaction.reply(errorCard);
 			}
 		} catch (replyError) {
 			logger.error('Failed to send error reply', {
@@ -93,6 +97,20 @@ client.once(Events.ClientReady, (readyClient) => {
 		}
 	}, 600000);
 });
+
+// Docker stops the bot with SIGTERM, which Node ignores by default when it is the container's main process
+const shutdown = async (signal) => {
+	logger.info(`Received ${signal}, shutting down`);
+	try {
+		await client.destroy();
+		await closeCache();
+	} catch (error) {
+		logger.error('Error shutting down', { error: error.stack });
+	}
+	process.exit(0);
+};
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);
 
 // Log in to Discord with your client's token
 client.login(token);
