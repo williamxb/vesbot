@@ -123,7 +123,7 @@ function countDefects(test) {
  */
 function describeResult(test) {
 	if (isFailedTest(test)) return 'Failed';
-	return getDefects(test, ['PRS']).length > 0 ? 'Passed after a same-day repair' : 'Passed';
+	return getDefects(test, ['PRS']).length > 0 ? 'Passed after repair' : 'Passed';
 }
 
 /**

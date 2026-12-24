@@ -28,7 +28,7 @@ describe('mot', () => {
 
 	test('should describe results', () => {
 		expect(describeResult({ testResult: 'FAILED', defects: [defect('PRS', '')] })).toBe('Failed');
-		expect(describeResult({ testResult: 'PASSED', defects: [defect('PRS', '')] })).toBe('Passed after a same-day repair');
+		expect(describeResult({ testResult: 'PASSED', defects: [defect('PRS', '')] })).toBe('Passed after repair');
 		expect(describeResult({ testResult: 'PASSED' })).toBe('Passed');
 	});
 
