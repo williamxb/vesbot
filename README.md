@@ -17,7 +17,9 @@ A Discord bot for checking UK vehicle details; MOT history, tax status, spurious
 ### Discord command:
 `/reg <registration>` - Look up registration
 
-![](./example.jpg "Example output")
+![The /reg card for a made-up car: an overview with warnings first, an expanding MOT history, and a mileage chart](./example.png "Example output")
+
+_Mock-up with a made-up vehicle._
 
 ## Prerequisites
  - Node.js v26, npm
