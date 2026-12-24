@@ -62,6 +62,8 @@ function createVehicle(registration, data, failed) {
 		],
 		vin: data?.vin?.vin,
 		motTests: data?.mot?.motTests,
+		// DVSA can still have the plate that a vehicle had before or after this one
+		otherPlate: data?.mot?.registration?.replace(/\s/g, '') !== registration ? data?.mot?.registration : null,
 		registrationDate: data?.mot?.registrationDate,
 		// Imports can arrive with an older registration date, and Northern Ireland allows 4 years
 		checkFirstMot:

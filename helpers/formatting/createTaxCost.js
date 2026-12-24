@@ -2,6 +2,7 @@ import { add, isBefore, startOfDay } from 'date-fns';
 import { daysUntil, discordDate } from '#helpers/formatting/discordDate.js';
 import { getVehicleType } from '#helpers/formatting/getVehicleType.js';
 import { parseRegistrationDate } from '#helpers/formatting/parseRegistrationDate.js';
+import { isHistoric } from '#helpers/formatting/vehicleAge.js';
 
 /**
  * VED rates for calculating vehicle tax cost
@@ -52,18 +53,6 @@ const DATES = {
 function getVedRate(co2Emissions) {
 	const rate = RATES.POST_2001_BANDS.find((r) => co2Emissions <= r.co2);
 	return rate?.rate;
-}
-
-/**
- * Check if a car is old enough for the historic tax class, which costs nothing but has to be applied for.
- * It moves on every 1 April, to cars built before 1 January 40 years earlier.
- * @param {number} buildYear year the car was built
- * @returns {boolean} true if it qualifies
- */
-function isHistoric(buildYear) {
-	const now = new Date();
-	const taxYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-	return buildYear < taxYear - 40;
 }
 
 /**

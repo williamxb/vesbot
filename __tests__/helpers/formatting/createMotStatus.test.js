@@ -169,6 +169,27 @@ describe('createMotStatus', () => {
 		expect(createMotStatus(ves, {})).toStrictEqual({ motStatus: '⚠️ **MOT** no history held by DVLA' });
 	});
 
+	test.each([
+		['No results returned', undefined, '✅⚠️ **MOT** usually exempt, over 40 years old'],
+		['Not valid', '2019-05-01', '✅⚠️ **MOT** usually exempt, over 40 years old · expired <t:1556712000:D>'],
+		['Valid', '2026-07-18', '✅ **MOT** until <t:1784376000:D>'],
+	])('should allow for the exemption of old cars when the status is %s', (motStatus, motExpiryDate, expected) => {
+		const ves = { motStatus, motExpiryDate, monthOfFirstRegistration: '1985-05' };
+		expect(createMotStatus(ves).motStatus).toBe(expected);
+		expect(createMotStatus({ ...ves, typeApproval: 'N3' }).motStatus).not.toContain('exempt');
+	});
+
+	test.each([
+		['AB25CDE', '2025-09', '✅ **MOT** not needed until <t:1851422400:D>'],
+		['ABC1234', '2025-09', '✅ **MOT** not needed until <t:1851422400:D>'],
+		['ABZ1234', '2025-09', '✅ **MOT** not needed until <t:1851422400:D>, or <t:1882958400:D> in Northern Ireland'],
+		['ABZ1234', '2022-09', '⚠️ **MOT** due since <t:1756728000:D>, or not until <t:1788264000:D> in Northern Ireland'],
+		['ABZ1234', '2020-09', '⚠️ **MOT** no history held by DVLA'],
+	])('should estimate the first MOT of %s from %s', (registrationNumber, monthOfFirstRegistration, expected) => {
+		const ves = { registrationNumber, monthOfFirstRegistration, typeApproval: 'M1' };
+		expect(createMotStatus({ ...ves, motStatus: 'No details held by DVLA' }).motStatus).toBe(expected);
+	});
+
 	test('should prefer a newer pass from the MOT history', () => {
 		const status = (ves, ...motTests) => createMotStatus(ves, { motTests }).motStatus;
 		const pass = { expiryDate: '2025-12-26', testResult: 'PASSED' };

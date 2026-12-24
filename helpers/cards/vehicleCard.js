@@ -38,14 +38,14 @@ const FAILED_API_LABELS = { ves: 'tax and MOT status', mot: 'MOT history and mil
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * Format a registration with a space where current, prefix and suffix plates have one
+ * Format a registration with a space where current, prefix, suffix and Northern Irish plates have one
  * @param {string} registration sanitised registration
  * @returns {string} registration for display
  */
 function formatRegistration(registration) {
-	return registration.replace(/^([A-Z]{2}\d{2}|[A-Z]\d{1,3})([A-Z]{3})$|^([A-Z]{3})(\d{1,3}[A-Z])$/, (_, a, b, c, d) =>
-		a ? `${a} ${b}` : `${c} ${d}`,
-	);
+	return registration
+		.replace(/^([A-Z]{2}\d{2}|[A-Z]\d{1,3})([A-Z]{3})$/, '$1 $2')
+		.replace(/^([A-Z]{1,3})(\d{1,4}|\d{1,3}[A-Z])$/, '$1 $2');
 }
 
 /**
@@ -230,6 +230,7 @@ function createVehicleCard(vehicle) {
 			vehicle.lastMileage &&
 				`**Last mileage** ${vehicle.lastMileage}${vehicle.averageMileage ? ` · ${vehicle.averageMileage}` : ''}`,
 			vehicle.lastV5 && `**Last V5C** ${vehicle.lastV5}`,
+			vehicle.otherPlate && `**DVSA lists it as** ${formatRegistration(vehicle.otherPlate)}`,
 			vehicle.vin && `**VIN** \`${vehicle.vin}\``,
 			missing.length > 0 && `-# Couldn't load: ${missing.join(', ')}`,
 		]);
