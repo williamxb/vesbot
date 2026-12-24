@@ -29,6 +29,4 @@ async function getAccessToken() {
 	return response.accessToken;
 }
 
-export {
-	getAccessToken,
-};
+export { getAccessToken };

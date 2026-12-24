@@ -165,7 +165,8 @@ function createVehicleCard(vehicle) {
 
 	const addText = (container, lines) => {
 		const content = lines.filter(Boolean).join('\n');
-		if (content) container.addSeparatorComponents((s) => s).addTextDisplayComponents((text) => text.setContent(content));
+		if (content)
+			container.addSeparatorComponents((s) => s).addTextDisplayComponents((text) => text.setContent(content));
 	};
 
 	const addOverview = (container, expired) => {
@@ -215,7 +216,8 @@ function createVehicleCard(vehicle) {
 		addText(container, [
 			failed > 0 ? `**${failed} of ${groups.length} MOTs failed on the first try**` : '**No failed MOTs**',
 			gaps.size === 1 && `⚠️ ${longestGap} without a valid MOT on record. It may have been off the road.`,
-			gaps.size > 1 && `⚠️ ${gaps.size} gaps without a valid MOT on record, the longest ${longestGap}. It may have been off the road.`,
+			gaps.size > 1 &&
+				`⚠️ ${gaps.size} gaps without a valid MOT on record, the longest ${longestGap}. It may have been off the road.`,
 		]);
 		container.addCollapsibleComponents(createMotList(groups.slice(0, MAX_LISTED_MOTS), gaps));
 		if (groups.length > MAX_LISTED_MOTS) {
@@ -278,7 +280,11 @@ function createVehicleCard(vehicle) {
 		return { components: [container], flags: MessageFlags.IsComponentsV2 };
 	};
 
-	return { render, hasWarnings: Boolean(motWarning) || otherWarnings.length > 0, latestTestFailed: Boolean(motWarning) };
+	return {
+		render,
+		hasWarnings: Boolean(motWarning) || otherWarnings.length > 0,
+		latestTestFailed: Boolean(motWarning),
+	};
 }
 
 export { createVehicleCard, DEFECTS_ID, formatRegistration };

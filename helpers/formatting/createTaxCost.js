@@ -1,4 +1,4 @@
-import { add, isBefore, startOfDay  } from 'date-fns';
+import { add, isBefore, startOfDay } from 'date-fns';
 
 /**
  * VED rates for calculating vehicle tax cost
@@ -48,10 +48,10 @@ const DATES = {
  */
 function parseRegistrationDate(mot, ves) {
 	const dateString = mot?.registrationDate ?? (ves?.monthOfFirstRegistration && `${ves.monthOfFirstRegistration}-01`);
-	
+
 	// can't calculate tax rates without registration date, so we return nothing
 	if (!dateString) return null;
-	
+
 	// protect against malformed data - invalid dates detected with isNan
 	const parsedDate = new Date(dateString);
 	return isNaN(parsedDate.getTime()) ? null : parsedDate;
@@ -59,11 +59,11 @@ function parseRegistrationDate(mot, ves) {
 
 /**
  * Calculate VED cost
- * @param {Number} co2Emissions 
+ * @param {Number} co2Emissions
  * @returns {string} VED cost
  */
 function getVedRate(co2Emissions) {
-	const rate = RATES.POST_2001_BANDS.find(r => co2Emissions <= r.co2);
+	const rate = RATES.POST_2001_BANDS.find((r) => co2Emissions <= r.co2);
 	return rate?.rate;
 }
 
@@ -89,32 +89,32 @@ function createTaxCost(ves, mot) {
 	// Post-2017: flat rate
 	if (!isBefore(registrationDate, DATES.CUTOFF_2017)) {
 		const vedECSDateThreshold = add(registrationDate, { years: 5 });
-		
+
 		const hasVedECS = isBefore(startOfDay(new Date()), vedECSDateThreshold);
 		if (hasVedECS && /^electric(ity)?$/i.test(ves?.fuelType || mot?.fuelType || '')) {
 			// EVs registered before this date never pay the supplement
 			const isExempt = isBefore(registrationDate, DATES.CUTOFF_EV_ECS);
 			return { taxCost: isExempt ? RATES.POST_2017_FLAT : RATES.POST_2017_FLAT_ECS_EV };
 		}
-		return { taxCost: hasVedECS ? RATES.POST_2017_FLAT_ECS : RATES.POST_2017_FLAT}
+		return { taxCost: hasVedECS ? RATES.POST_2017_FLAT_ECS : RATES.POST_2017_FLAT };
 	}
 
 	// Post-2001: co2 based
 	if (!isBefore(registrationDate, DATES.CUTOFF_2001) && co2Emissions) {
-		let rate = getVedRate(co2Emissions)
-		if (!rate) return { taxCost: 'Unknown' }
+		const rate = getVedRate(co2Emissions);
+		if (!rate) return { taxCost: 'Unknown' };
 
 		// Pre-2006: Band K cap
 		if (isBefore(registrationDate, DATES.CUTOFF_2006) && rate > RATES.BAND_K_CAP) {
-			return { taxCost: RATES.BAND_K_CAP_TEXT }
+			return { taxCost: RATES.BAND_K_CAP_TEXT };
 		}
 
-		return { taxCost: `£${rate} a year` }
+		return { taxCost: `£${rate} a year` };
 	}
 
 	// Pre-2001 or grey import: engine capacity based
-	if (!engineCapacity) return { taxCost: 'Unknown' }
-	return { taxCost: engineCapacity >= 1549 ? RATES.PRE_2001_LARGE_ENGINE : RATES.PRE_2001_SMALL_ENGINE}
+	if (!engineCapacity) return { taxCost: 'Unknown' };
+	return { taxCost: engineCapacity >= 1549 ? RATES.PRE_2001_LARGE_ENGINE : RATES.PRE_2001_SMALL_ENGINE };
 }
 
-export { createTaxCost, RATES, DATES };
+export { createTaxCost, DATES, RATES };

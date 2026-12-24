@@ -1,4 +1,4 @@
-import { createImportStatus  } from '#helpers/formatting/createImportStatus.js';
+import { createImportStatus } from '#helpers/formatting/createImportStatus.js';
 
 describe('createImportStatus', () => {
 	test('should detect an imported vehicle', () => {

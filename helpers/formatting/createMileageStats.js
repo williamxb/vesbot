@@ -59,7 +59,10 @@ function createChartConfig(readings, dropIndex) {
 		datasets.push({ ...mileage, data: points });
 	} else {
 		// The empty point breaks the line, which leaves the gap for the dashed drop
-		datasets.push({ ...mileage, data: [...points.slice(0, dropIndex), { x: null, y: null }, ...points.slice(dropIndex)] });
+		datasets.push({
+			...mileage,
+			data: [...points.slice(0, dropIndex), { x: null, y: null }, ...points.slice(dropIndex)],
+		});
 		datasets.push({
 			...line,
 			label: 'Mileage dropped',
@@ -142,7 +145,13 @@ async function createMileageStats(motTests) {
 		.sort((a, b) => a.date - b.date);
 
 	if (readings.length === 0) {
-		return { lastMileage: null, lastMileageDate: null, averageMileage: null, mileageWarning: null, mileageGraphUrl: null };
+		return {
+			lastMileage: null,
+			lastMileageDate: null,
+			averageMileage: null,
+			mileageWarning: null,
+			mileageGraphUrl: null,
+		};
 	}
 
 	const oldest = readings[0];

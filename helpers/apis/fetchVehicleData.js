@@ -1,18 +1,18 @@
-import { notify } from '#helpers/notify.js';
+import KeyvSqlite from '@keyv/sqlite';
+import Keyv from 'keyv';
+import { fetchAT } from '#helpers/apis/at.js';
 import { fetchVES } from '#helpers/apis/dvlaVES.js';
 import { fetchMOT } from '#helpers/apis/dvsaMOT.js';
 import { fetchEuro } from '#helpers/apis/hpiEuro.js';
-import { fetchAT } from '#helpers/apis/at.js';
 import { fetchVIN } from '#helpers/apis/vin.js';
 import config from '#helpers/config.js';
 import logger from '#helpers/logger.js';
-import KeyvSqlite from '@keyv/sqlite';
-import Keyv from 'keyv';
+import { notify } from '#helpers/notify.js';
 
 let cache = null;
 if (config.cache.enabled) {
 	cache = new Keyv(new KeyvSqlite(config.cache.uri), { ttl: config.cache.ttlDays * 24 * 60 * 60 * 1000 });
-	cache.on('error', err => logger.error('Cache connection error', { error: err.message }));
+	cache.on('error', (err) => logger.error('Cache connection error', { error: err.message }));
 }
 
 /**
@@ -67,18 +67,23 @@ async function fetchWithCache(apiName, fetchPromiseFn, registration) {
 async function fetchVehicleData(registration) {
 	const tasks = [];
 
-	if (config.apis.ves.enabled) tasks.push({ name: 'ves', promise: fetchWithCache('ves', () => fetchVES(registration), registration) });
-	if (config.apis.mot.enabled) tasks.push({ name: 'mot', promise: fetchWithCache('mot', () => fetchMOT(registration), registration) });
-	if (config.apis.vin.enabled) tasks.push({ name: 'vin', promise: fetchWithCache('vin', () => fetchVIN(registration), registration) });
+	if (config.apis.ves.enabled)
+		tasks.push({ name: 'ves', promise: fetchWithCache('ves', () => fetchVES(registration), registration) });
+	if (config.apis.mot.enabled)
+		tasks.push({ name: 'mot', promise: fetchWithCache('mot', () => fetchMOT(registration), registration) });
+	if (config.apis.vin.enabled)
+		tasks.push({ name: 'vin', promise: fetchWithCache('vin', () => fetchVIN(registration), registration) });
 
 	// no authentication, so enabled by default
 	tasks.push({ name: 'euro', promise: fetchWithCache('euro', () => fetchEuro(registration), registration) });
 	tasks.push({ name: 'hpi', promise: fetchWithCache('hpi', () => fetchAT(registration), registration) });
 
-	const successful = {}, failed = {}, results = await Promise.allSettled(tasks.map(t => t.promise));
+	const successful = {},
+		failed = {},
+		results = await Promise.allSettled(tasks.map((t) => t.promise));
 	results.forEach((result, i) => {
 		const apiName = tasks[i].name;
-		result.status === 'fulfilled' ? successful[apiName] = result.value : failed[apiName] = result.reason.toString();
+		result.status === 'fulfilled' ? (successful[apiName] = result.value) : (failed[apiName] = result.reason.toString());
 	});
 
 	const errorArray = Object.keys(failed);
@@ -91,7 +96,7 @@ async function fetchVehicleData(registration) {
 		logger.warn(`One or more APIs failed to fetch data`, {
 			registration,
 			failedAPIs: errorArray,
-			errorDetails: failed
+			errorDetails: failed,
 		});
 
 		// Having no data on a vehicle is a normal answer. The VIN API's wording for it is unknown, so go by DVLA and DVSA

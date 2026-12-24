@@ -26,7 +26,13 @@ const vehicle = {
 					{ type: 'ADVISORY', text: 'Oil leak, but not excessive (8.4.1 (a) (i))' },
 				],
 			},
-			{ completedDate: '2023-12-01T10:00:00Z', odometerValue: '91200', odometerUnit: 'MI', testResult: 'PASSED', defects: [] },
+			{
+				completedDate: '2023-12-01T10:00:00Z',
+				odometerValue: '91200',
+				odometerUnit: 'MI',
+				testResult: 'PASSED',
+				defects: [],
+			},
 		],
 	},
 };
@@ -56,7 +62,8 @@ const getText = (payload) =>
 		.map((component) => component.content)
 		.filter(Boolean)
 		.join('\n');
-const getMots = (payload) => getComponents(payload).find((component) => component.type === ComponentType.Collapsible).items;
+const getMots = (payload) =>
+	getComponents(payload).find((component) => component.type === ComponentType.Collapsible).items;
 const getRowItems = (payload) => getComponents(payload).flatMap((component) => component.components || []);
 const getControls = (payload) => getRowItems(payload).filter((item) => item.type === ComponentType.Button);
 const getLinks = (payload) =>
@@ -66,7 +73,10 @@ const getLinks = (payload) =>
 
 beforeEach(() => {
 	jest.clearAllMocks();
-	global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ success: true, url: 'https://chart.test/1' }) }));
+	global.fetch = jest.fn(async () => ({
+		ok: true,
+		json: async () => ({ success: true, url: 'https://chart.test/1' }),
+	}));
 	fetchVehicleData.mockResolvedValue({ data: vehicle, failed: ['vin'] });
 });
 
@@ -148,8 +158,15 @@ describe('reg pages', () => {
 	});
 
 	test('should stay within the Discord limits for a long history', async () => {
-		const defects = Array.from({ length: 80 }, (_, i) => ({ type: 'MAJOR', text: `${'x'.repeat(90)} (${i % 10}.1.1 (a))` }));
-		const motTests = Array.from({ length: 40 }, (_, i) => ({ ...vehicle.mot.motTests[0], completedDate: `${2024 - i}-01-01`, defects }));
+		const defects = Array.from({ length: 80 }, (_, i) => ({
+			type: 'MAJOR',
+			text: `${'x'.repeat(90)} (${i % 10}.1.1 (a))`,
+		}));
+		const motTests = Array.from({ length: 40 }, (_, i) => ({
+			...vehicle.mot.motTests[0],
+			completedDate: `${2024 - i}-01-01`,
+			defects,
+		}));
 		fetchVehicleData.mockResolvedValue({ data: { ...vehicle, mot: { motTests } }, failed: [] });
 		const { onCollect } = await runCommand();
 		const update = jest.fn(async () => {});

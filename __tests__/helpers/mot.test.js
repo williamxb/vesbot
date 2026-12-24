@@ -70,7 +70,11 @@ describe('mot', () => {
 	});
 });
 
-const mot = (completedDate, testResult = 'PASSED', expiryDate = undefined) => ({ completedDate, testResult, expiryDate });
+const mot = (completedDate, testResult = 'PASSED', expiryDate = undefined) => ({
+	completedDate,
+	testResult,
+	expiryDate,
+});
 
 describe('groupRetests', () => {
 	const group = (...tests) => groupRetests(tests).map((tests) => tests.map((test) => test.completedDate));
