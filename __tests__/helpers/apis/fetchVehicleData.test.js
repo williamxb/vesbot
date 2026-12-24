@@ -45,6 +45,9 @@ describe('fetchVehicleData', () => {
 
 	test('should name the failed APIs when some succeed', async () => {
 		fetchVES.mockResolvedValueOnce({ make: 'FORD' });
-		expect(await fetchVehicleData('AB12CDE')).toStrictEqual({ data: { ves: { make: 'FORD' } }, failed: ['vin', 'euro', 'hpi'] });
+		expect(await fetchVehicleData('AB12CDE')).toStrictEqual({
+			data: { ves: { make: 'FORD' } },
+			failed: ['vin', 'euro', 'hpi'],
+		});
 	});
 });

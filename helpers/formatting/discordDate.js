@@ -13,6 +13,17 @@ function discordDate(date, style = 'D') {
 }
 
 /**
+ * Count the days until a date
+ * @param {string|Date} date date to count to
+ * @returns {number|null} days, negative if the date has passed, or null if the date is invalid
+ */
+function daysUntil(date) {
+	const midnight = new Date(date).setUTCHours(0, 0, 0, 0);
+	if (!date || Number.isNaN(midnight)) return null;
+	return Math.round((midnight - new Date().setUTCHours(0, 0, 0, 0)) / 86400000);
+}
+
+/**
  * Describe when something expires or expired
  * @param {string} dateString expiry date
  * @returns {{ expired: boolean, text: string }|null} description, or null if the date is invalid
@@ -21,8 +32,7 @@ function describeExpiry(dateString) {
 	const full = discordDate(dateString);
 	if (!full) return null;
 
-	const today = new Date().setUTCHours(0, 0, 0, 0);
-	const days = Math.round((new Date(dateString).setUTCHours(0, 0, 0, 0) - today) / 86400000);
+	const days = daysUntil(dateString);
 	const relative = discordDate(dateString, 'R');
 
 	if (days === 0) return { expired: false, text: 'expires today' };
@@ -31,4 +41,4 @@ function describeExpiry(dateString) {
 	return { expired: true, text: `expired ${days >= -365 ? relative : full}` };
 }
 
-export { describeExpiry, discordDate };
+export { daysUntil, describeExpiry, discordDate };

@@ -9,8 +9,8 @@
 		"includes": [
 			"*.js",
 			"commands/**/*.js",
-			"helpers/*.js",
-			"/__tests__/**/*.test.js"
+			"helpers/**/*.js",
+			"__tests__/**/*.test.js"
 		]
 	},
 	"formatter": {

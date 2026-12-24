@@ -1,4 +1,4 @@
-import { getAccessToken  } from '#helpers/auth/msal.js';
+import { getAccessToken } from '#helpers/auth/msal.js';
 import config from '#helpers/config.js';
 import { requestTimeout } from '#helpers/requestTimeout.js';
 

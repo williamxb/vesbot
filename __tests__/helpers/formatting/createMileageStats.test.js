@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 import { createChartConfig, createMileageStats } from '#helpers/formatting/createMileageStats.js';
 
 const reading = (completedDate, odometerValue, odometerUnit = 'MI', testResult = 'PASSED') => ({
@@ -9,25 +8,21 @@ const reading = (completedDate, odometerValue, odometerUnit = 'MI', testResult =
 });
 
 describe('createMileageStats', () => {
-	beforeEach(() => {
-		global.fetch = jest.fn(() => Promise.reject(new Error('Network disabled in test')));
-	});
-
-	test('returns nothing without readings', async () => {
+	test('returns nothing without readings', () => {
 		const empty = {
 			lastMileage: null,
 			lastMileageDate: null,
 			averageMileage: null,
 			mileageWarning: null,
-			mileageGraphUrl: null,
+			mileageChart: null,
 		};
-		expect(await createMileageStats([])).toStrictEqual(empty);
-		expect(await createMileageStats(null)).toStrictEqual(empty);
-		expect(await createMileageStats([reading('2022-01-01', null)])).toStrictEqual(empty);
+		expect(createMileageStats([])).toStrictEqual(empty);
+		expect(createMileageStats(null)).toStrictEqual(empty);
+		expect(createMileageStats([reading('2022-01-01', null)])).toStrictEqual(empty);
 	});
 
-	test('calculates the last reading and average from tests in any order', async () => {
-		const result = await createMileageStats([
+	test('calculates the last reading and average from tests in any order', () => {
+		const result = createMileageStats([
 			reading('2025-01-01', '127000'),
 			reading('2022-01-01', '100000'),
 			reading('2024-01-01', '112000'),
@@ -35,11 +30,11 @@ describe('createMileageStats', () => {
 		expect(result.lastMileage).toBe('127,000 mi');
 		expect(result.averageMileage).toBe('about 9,000 mi a year');
 		expect(result.mileageWarning).toBeNull();
-		expect(result.mileageGraphUrl).toContain('quickchart.io');
+		expect(result.mileageChart.type).toBe('scatter');
 	});
 
-	test('warns about a drop and leaves out the average', async () => {
-		const result = await createMileageStats([
+	test('warns about a drop and leaves out the average', () => {
+		const result = createMileageStats([
 			reading('2022-01-01', '100000'),
 			reading('2023-01-01', '60000'),
 			reading('2024-01-01', '70000'),
@@ -49,27 +44,17 @@ describe('createMileageStats', () => {
 		expect(result.averageMileage).toBeNull();
 	});
 
-	test('ignores small typing errors', async () => {
-		const result = await createMileageStats([reading('2022-01-01', '100000'), reading('2023-01-01', '99500')]);
+	test('ignores small typing errors', () => {
+		const result = createMileageStats([reading('2022-01-01', '100000'), reading('2023-01-01', '99500')]);
 		expect(result.mileageWarning).toBeNull();
 	});
 
-	test('compares kilometres with miles', async () => {
-		const higher = await createMileageStats([reading('2022-01-01', '160000', 'KM'), reading('2023-01-01', '100000')]);
+	test('compares kilometres with miles', () => {
+		const higher = createMileageStats([reading('2022-01-01', '160000', 'KM'), reading('2023-01-01', '100000')]);
 		expect(higher.mileageWarning).toBeNull();
 
-		const lower = await createMileageStats([reading('2022-01-01', '100000'), reading('2023-01-01', '100000', 'KM')]);
+		const lower = createMileageStats([reading('2022-01-01', '100000'), reading('2023-01-01', '100000', 'KM')]);
 		expect(lower.mileageWarning).toContain('100,000 mi in 2022, then 100,000 km in 2023');
-	});
-
-	test('uses the short chart URL when QuickChart returns one', async () => {
-		global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ success: true, url: 'https://short' }) }));
-		expect((await createMileageStats([reading('2022-01-01', '1')])).mileageGraphUrl).toBe('https://short');
-	});
-
-	test('leaves out a chart whose fallback URL is too long for Discord', async () => {
-		const tests = Array.from({ length: 40 }, (_, i) => reading(`${1985 + i}-06-01`, String(i * 5000)));
-		expect((await createMileageStats(tests)).mileageGraphUrl).toBeNull();
 	});
 
 	test('charts failed tests and the drop separately', () => {
